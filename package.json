@@ -3,6 +3,8 @@
   "private": true,
   "version": "1.0.0",
   "description": "Scientific knowledge management and study workbench",
+  "author": "AxiomLab",
+  "license": "Apache-2.0",
   "main": "electron/main.cjs",
   "type": "module",
   "scripts": {

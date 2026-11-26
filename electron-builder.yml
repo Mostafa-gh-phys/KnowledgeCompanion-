@@ -24,5 +24,3 @@ linux:
     knowledge graphs, LaTeX derivations, equation registries, typed and
     handwritten notebooks, PDF annotations, and spaced-repetition review.
   artifactName: ${productName}-${version}-${arch}.${ext}
-appImage:
-  license: Apache-2.0
