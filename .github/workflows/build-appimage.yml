@@ -49,15 +49,14 @@ jobs:
           node-version: '22'
 
       - name: Install dependencies
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
-          fi
+        run: npm install --legacy-peer-deps
 
       - name: Install Electron & electron-builder
-        run: npm install --no-save electron@^33.2.0 electron-builder@^25.1.8
+        run: |
+          npm install --no-save --legacy-peer-deps electron@^33.2.0 electron-builder@^25.1.8
+          ELECTRON_VER="$(node -p "require('./node_modules/electron/package.json').version")"
+          echo "ELECTRON_VERSION=$ELECTRON_VER" >> "$GITHUB_ENV"
+          echo "Resolved Electron version: $ELECTRON_VER"
 
       - name: Ensure AppImage icon
         run: |
@@ -129,7 +128,7 @@ jobs:
           npm run build
 
       - name: Package Linux AppImage
-        run: npx electron-builder --linux AppImage --x64 --config electron-builder.yml --publish never
+        run: npx electron-builder --linux AppImage --x64 --config electron-builder.yml -c.electronVersion="${{ env.ELECTRON_VERSION }}" --publish never
 
       - name: Verify generated AppImage
         shell: bash
@@ -146,7 +145,7 @@ jobs:
           retention-days: 30
 
       - name: Create GitHub Release
-        if: ${{ inputs.create_release }}
+        if: ${{ inputs.create_release == true }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG_NAME }}

@@ -8,6 +8,8 @@ files:
   - dist/**/*
   - electron/**/*
   - package.json
+  - "!node_modules/**/*"
+npmRebuild: false
 asar: true
 linux:
   target:
