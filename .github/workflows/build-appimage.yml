@@ -47,13 +47,78 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci || npm install
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
 
       - name: Install Electron & electron-builder
         run: npm install --no-save electron@^33.2.0 electron-builder@^25.1.8
+
+      - name: Ensure AppImage icon
+        run: |
+          if [ ! -f build/icon.png ]; then
+            mkdir -p build
+            node -e '
+              const fs = require("fs");
+              const zlib = require("zlib");
+              const W = 512, H = 512;
+              const raw = Buffer.alloc((W * 4 + 1) * H);
+              for (let y = 0; y < H; y++) {
+                const rowStart = y * (W * 4 + 1);
+                raw[rowStart] = 0;
+                for (let x = 0; x < W; x++) {
+                  const idx = rowStart + 1 + x * 4;
+                  const dx = Math.abs(x - 255.5);
+                  const dy = Math.abs(y - 255.5);
+                  const rx = Math.max(0, dx - 156);
+                  const ry = Math.max(0, dy - 156);
+                  if (rx * rx + ry * ry > 64 * 64) continue;
+                  let r = 14, g = 20, b = 32, a = 255;
+                  const dist = Math.hypot(x - 256, y - 256);
+                  if (Math.abs(dist - 122) <= 10) { r = 37; g = 99; b = 235; }
+                  const nx = (x - 256) / 110, ny = (y - 266) / 110;
+                  if (ny >= -0.78 && ny <= 0.65) {
+                    const l = Math.abs(nx + 0.48 * (ny + 0.78));
+                    const ri = Math.abs(nx - 0.48 * (ny + 0.78));
+                    const c = Math.abs(ny - 0.16) < 0.08 && Math.abs(nx) < 0.44;
+                    if (l < 0.095 || ri < 0.095 || c) { r = 248; g = 250; b = 252; }
+                  }
+                  raw[idx] = r; raw[idx+1] = g; raw[idx+2] = b; raw[idx+3] = a;
+                }
+              }
+              const crcTable = new Uint32Array(256);
+              for (let n = 0; n < 256; n++) {
+                let c = n;
+                for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+                crcTable[n] = c >>> 0;
+              }
+              const crc32 = (buf) => {
+                let c = 0xffffffff;
+                for (let i = 0; i < buf.length; i++) c = crcTable[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+                return (c ^ 0xffffffff) >>> 0;
+              };
+              const chunk = (type, data) => {
+                const len = Buffer.alloc(4); len.writeUInt32BE(data.length, 0);
+                const t = Buffer.from(type);
+                const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(Buffer.concat([t, data])), 0);
+                return Buffer.concat([len, t, data, crc]);
+              };
+              const ihdr = Buffer.alloc(13);
+              ihdr.writeUInt32BE(W, 0); ihdr.writeUInt32BE(H, 4);
+              ihdr[8] = 8; ihdr[9] = 6;
+              fs.writeFileSync("build/icon.png", Buffer.concat([
+                Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+                chunk("IHDR", ihdr),
+                chunk("IDAT", zlib.deflateSync(raw)),
+                chunk("IEND", Buffer.alloc(0))
+              ]));
+            '
+          fi
 
       - name: Apply workflow version to package.json
         run: npm version "${{ env.APP_VERSION }}" --no-git-tag-version --allow-same-version
