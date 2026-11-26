@@ -1,0 +1,26 @@
+appId: com.axiomlab.desktop
+productName: AxiomLab
+copyright: Copyright © 2026 AxiomLab
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+asar: true
+linux:
+  target:
+    - target: AppImage
+      arch:
+        - x64
+  category: Science;Education;
+  icon: build/icon.png
+  synopsis: Scientific Knowledge & Study Workbench
+  description: >-
+    Scientific knowledge management and study workbench combining concept maps,
+    knowledge graphs, LaTeX derivations, equation registries, typed and
+    handwritten notebooks, PDF annotations, and spaced-repetition review.
+  artifactName: ${productName}-${version}-${arch}.${ext}
+appImage:
+  license: Apache-2.0

@@ -1,0 +1,93 @@
+name: Build Linux AppImage
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. 1.0.0 or v1.0.0)'
+        required: true
+        type: string
+        default: '1.0.0'
+      create_release:
+        description: 'Publish a GitHub Release with the generated AppImage'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-appimage-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-appimage:
+    name: Build AppImage (${{ inputs.version }})
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate and normalize version
+        shell: bash
+        run: |
+          RAW_VERSION="${{ inputs.version }}"
+          CLEAN_VERSION="${RAW_VERSION#v}"
+          if [[ ! "$CLEAN_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid version '$RAW_VERSION'. Expected semantic version like 1.0.0 or v1.2.3-rc.1."
+            exit 1
+          fi
+          echo "APP_VERSION=$CLEAN_VERSION" >> "$GITHUB_ENV"
+          echo "TAG_NAME=v$CLEAN_VERSION" >> "$GITHUB_ENV"
+          echo "Building AxiomLab AppImage version $CLEAN_VERSION"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci || npm install
+
+      - name: Install Electron & electron-builder
+        run: npm install --no-save electron@^33.2.0 electron-builder@^25.1.8
+
+      - name: Apply workflow version to package.json
+        run: npm version "${{ env.APP_VERSION }}" --no-git-tag-version --allow-same-version
+
+      - name: Type-check and build web bundle
+        run: |
+          npm run lint
+          npm run build
+
+      - name: Package Linux AppImage
+        run: npx electron-builder --linux AppImage --x64 --config electron-builder.yml --publish never
+
+      - name: Verify generated AppImage
+        shell: bash
+        run: |
+          ls -lh release/*.AppImage
+          chmod +x release/*.AppImage
+
+      - name: Upload AppImage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AxiomLab-${{ env.APP_VERSION }}-linux-x86_64-AppImage
+          path: release/*.AppImage
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Create GitHub Release
+        if: ${{ inputs.create_release }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG_NAME }}
+          name: AxiomLab ${{ env.TAG_NAME }}
+          draft: false
+          prerelease: ${{ contains(env.APP_VERSION, '-') }}
+          generate_release_notes: true
+          files: |
+            release/*.AppImage

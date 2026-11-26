@@ -1,0 +1,6 @@
+{
+  "name": "AxiomLab",
+  "description": "Scientific knowledge management and study workbench combining concept maps, knowledge graphs, LaTeX derivations, equation registries, typed and handwritten notebooks, PDF annotations, and spaced-repetition review.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
