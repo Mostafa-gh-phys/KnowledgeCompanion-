@@ -1,8 +1,14 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {
+  BookOpen,
+  Check,
   Command,
-  FileText,
+  Compass,
+  FolderOpen,
   GitBranch,
+  Github,
+  HardDrive,
+  Loader2,
   Moon,
   Network,
   NotebookPen,
@@ -17,15 +23,19 @@ import {
   Sparkles,
   Sun,
   Undo2,
-  BookOpen,
-  Check,
-  Loader2,
   Upload,
 } from 'lucide-react';
+import {
+  THEME_OPTIONS,
+  type ThemeVariantId,
+} from '../types/workspace';
+import {isElectronApp} from '../utils/remoteSync';
+import {LearningCompassLogo} from './LearningCompassLogo';
 
 export type NewItemKind =
   | 'concept'
   | 'concept-map'
+  | 'research-map'
   | 'typed-notebook'
   | 'handwritten-notebook'
   | 'derivation'
@@ -35,11 +45,13 @@ export type NewItemKind =
 
 interface TopToolbarProps {
   theme: 'light' | 'dark';
+  themeVariant: ThemeVariantId;
   sidebarOpen: boolean;
   inspectorOpen: boolean;
   canUndo: boolean;
   canRedo: boolean;
   saveStatus: 'saved' | 'saving';
+  githubRepo?: string;
   onToggleSidebar: () => void;
   onToggleInspector: () => void;
   onOpenSearch: () => void;
@@ -48,17 +60,20 @@ interface TopToolbarProps {
   onUploadPdfFile: (file: File) => void;
   onUndo: () => void;
   onRedo: () => void;
-  onToggleTheme: () => void;
+  onSelectThemeVariant: (variant: ThemeVariantId) => void;
+  onSaveToDrive: () => void;
   onOpenSettings: () => void;
 }
 
 export const TopToolbar: React.FC<TopToolbarProps> = ({
   theme,
+  themeVariant,
   sidebarOpen,
   inspectorOpen,
   canUndo,
   canRedo,
   saveStatus,
+  githubRepo,
   onToggleSidebar,
   onToggleInspector,
   onOpenSearch,
@@ -67,24 +82,32 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
   onUploadPdfFile,
   onUndo,
   onRedo,
-  onToggleTheme,
+  onSelectThemeVariant,
+  onSaveToDrive,
   onOpenSettings,
 }) => {
   const [newMenuOpen, setNewMenuOpen] = useState(false);
+  const [savePopoverOpen, setSavePopoverOpen] = useState(false);
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+
   const menuRef = useRef<HTMLDivElement>(null);
+  const saveRef = useRef<HTMLDivElement>(null);
+  const themeRef = useRef<HTMLDivElement>(null);
   const pdfInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setNewMenuOpen(false);
-      }
+      const target = e.target as Node;
+      if (menuRef.current && !menuRef.current.contains(target)) setNewMenuOpen(false);
+      if (saveRef.current && !saveRef.current.contains(target)) setSavePopoverOpen(false);
+      if (themeRef.current && !themeRef.current.contains(target)) setThemeMenuOpen(false);
     };
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
 
   const createOptions: Array<{kind: NewItemKind; label: string; icon: React.ReactNode}> = [
+    {kind: 'research-map', label: 'Research map', icon: <Compass className="h-3.5 w-3.5" />},
     {kind: 'concept', label: 'Concept', icon: <Sparkles className="h-3.5 w-3.5" />},
     {kind: 'concept-map', label: 'Concept map', icon: <Network className="h-3.5 w-3.5" />},
     {kind: 'typed-notebook', label: 'Typed notebook', icon: <NotebookPen className="h-3.5 w-3.5" />},
@@ -94,8 +117,11 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
     {kind: 'reference', label: 'Research reference', icon: <BookOpen className="h-3.5 w-3.5" />},
   ];
 
+  const dayThemes = THEME_OPTIONS.filter((t) => t.category === 'Day');
+  const nightThemes = THEME_OPTIONS.filter((t) => t.category === 'Night');
+
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white px-3 text-slate-800 dark:border-slate-800 dark:bg-[#0e121a] dark:text-slate-100">
+    <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-theme-surface px-3 text-slate-800 dark:border-slate-800 dark:text-slate-100">
       {/* Left: Sidebar toggle + Wordmark */}
       <div className="flex items-center gap-2.5 shrink-0">
         <button
@@ -108,9 +134,15 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
           <PanelLeft className="h-4 w-4" />
         </button>
 
-        <span className="font-display text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 dark:text-white">
-          AxiomLab
-        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          <LearningCompassLogo size={26} className="shrink-0" />
+          <span
+            style={{fontFamily: "'Times New Roman', 'Source Serif 4', Georgia, serif"}}
+            className="text-[16px] font-bold tracking-normal text-slate-900 whitespace-nowrap shrink-0 dark:text-amber-50"
+          >
+            LearningCompass
+          </span>
+        </div>
       </div>
 
       {/* Center: Global Search + Command Palette */}
@@ -119,11 +151,11 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
           type="button"
           onClick={onOpenSearch}
           aria-label="Global search"
-          className="flex h-8 flex-1 items-center justify-between gap-3 rounded-md border border-slate-200 bg-slate-50/80 px-3 text-xs text-slate-500 transition-colors hover:border-slate-300 hover:bg-slate-100/70 focus-visible:outline-2 focus-visible:outline-blue-600 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:bg-slate-800/80"
+          className="flex h-8 flex-1 items-center justify-between gap-3 rounded-md border border-slate-200 bg-theme-canvas px-3 text-xs text-slate-500 transition-colors hover:border-slate-300 focus-visible:outline-2 focus-visible:outline-blue-600 dark:border-slate-800 dark:text-slate-400 dark:hover:border-slate-700"
         >
           <span className="flex items-center gap-2 truncate">
             <Search className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-            <span className="truncate">Search concepts, equations, derivations, papers...</span>
+            <span className="truncate">Search project concepts, equations, maps, papers...</span>
           </span>
           <kbd className="hidden sm:inline-block font-mono text-[11px] text-slate-400 shrink-0">⌘K</kbd>
         </button>
@@ -133,14 +165,14 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
           onClick={onOpenCommandPalette}
           aria-label="Command palette"
           title="Command palette (⌘P)"
-          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600 whitespace-nowrap shrink-0 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-theme-surface px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600 whitespace-nowrap shrink-0 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800"
         >
           <Command className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
           <span className="hidden md:inline">Commands</span>
         </button>
       </div>
 
-      {/* Right: New item, Undo/Redo, Save status, Theme, Settings, Inspector */}
+      {/* Right: New item, Undo/Redo, Save status popover, Day/Night themes, Settings, Inspector */}
       <div className="flex items-center gap-1.5 shrink-0">
         <div className="relative" ref={menuRef}>
           <button
@@ -229,34 +261,137 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
           <Redo2 className="h-4 w-4" />
         </button>
 
-        <div
-          aria-live="polite"
-          className="hidden lg:flex items-center gap-1.5 px-2 text-xs text-slate-500 whitespace-nowrap shrink-0 dark:text-slate-400"
-        >
-          {saveStatus === 'saving' ? (
-            <>
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600 dark:text-blue-400" />
-              <span>Saving</span>
-            </>
-          ) : (
-            <>
-              <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>Saved</span>
-            </>
+        {/* Save Status + Storage Location Popover */}
+        <div className="relative" ref={saveRef}>
+          <button
+            type="button"
+            onClick={() => setSavePopoverOpen((o) => !o)}
+            aria-label="Save status and drive export"
+            aria-expanded={savePopoverOpen}
+            className="hidden lg:flex h-8 items-center gap-1.5 rounded-md px-2 text-xs text-slate-500 transition-colors hover:bg-slate-100 whitespace-nowrap shrink-0 dark:text-slate-400 dark:hover:bg-slate-800"
+          >
+            {saveStatus === 'saving' ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600 dark:text-blue-400" />
+                <span>Saving</span>
+              </>
+            ) : (
+              <>
+                <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>Saved</span>
+              </>
+            )}
+          </button>
+
+          {savePopoverOpen && (
+            <div className="absolute right-0 top-10 z-50 w-72 rounded-lg border border-slate-200 bg-white p-3.5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
+                <HardDrive className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                <span>Where Your Data Is Saved</span>
+              </div>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                {isElectronApp()
+                  ? 'Desktop AppImage: Auto-saved to local storage and your user config folder on disk.'
+                  : 'Web Browser: Edits auto-save locally in this browser. To write a permanent file on your hard drive or sync remotely:'}
+              </p>
+
+              <div className="mt-3 space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSaveToDrive();
+                    setSavePopoverOpen(false);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-md bg-blue-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+                >
+                  <FolderOpen className="h-3.5 w-3.5" />
+                  <span>Save to Hard Drive (.json)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSavePopoverOpen(false);
+                    onOpenSettings();
+                  }}
+                  className="flex w-full items-center justify-between gap-2 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  <span className="flex items-center gap-2">
+                    <Github className="h-3.5 w-3.5" />
+                    <span>GitHub Backup</span>
+                  </span>
+                  <span className="truncate font-mono text-[10px] text-slate-400">
+                    {githubRepo ? githubRepo : 'Configure'}
+                  </span>
+                </button>
+              </div>
+            </div>
           )}
         </div>
 
         <div className="mx-0.5 h-4 w-px bg-slate-200 dark:bg-slate-800" aria-hidden="true" />
 
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-          title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-        >
-          {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-        </button>
+        {/* Day & Night Theme Selector */}
+        <div className="relative" ref={themeRef}>
+          <button
+            type="button"
+            onClick={() => setThemeMenuOpen((o) => !o)}
+            aria-label="Choose Day or Night theme"
+            aria-expanded={themeMenuOpen}
+            title="Day & Night Themes"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+
+          {themeMenuOpen && (
+            <div className="absolute right-0 top-10 z-50 w-52 rounded-lg border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+              <div className="px-2 py-1 text-[10px] font-semibold text-slate-400">Day Themes</div>
+              {dayThemes.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectThemeVariant(t.id);
+                    setThemeMenuOpen(false);
+                  }}
+                  className="flex w-full items-center justify-between rounded px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  <span className="flex items-center gap-2">
+                    <span
+                      className="h-3 w-3 rounded border border-slate-300"
+                      style={{backgroundColor: t.swatch}}
+                    />
+                    <span>{t.label}</span>
+                  </span>
+                  {themeVariant === t.id && <Check className="h-3.5 w-3.5 text-blue-600" />}
+                </button>
+              ))}
+
+              <div className="my-1 border-t border-slate-200 dark:border-slate-800" />
+              <div className="px-2 py-1 text-[10px] font-semibold text-slate-400">Night Themes</div>
+              {nightThemes.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectThemeVariant(t.id);
+                    setThemeMenuOpen(false);
+                  }}
+                  className="flex w-full items-center justify-between rounded px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  <span className="flex items-center gap-2">
+                    <span
+                      className="h-3 w-3 rounded border border-slate-600"
+                      style={{backgroundColor: t.swatch}}
+                    />
+                    <span>{t.label}</span>
+                  </span>
+                  {themeVariant === t.id && <Check className="h-3.5 w-3.5 text-blue-500" />}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
         <button
           type="button"

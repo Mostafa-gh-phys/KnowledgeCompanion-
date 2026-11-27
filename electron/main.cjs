@@ -1,4 +1,4 @@
-const {app, BrowserWindow, shell} = require('electron');
+const {app, BrowserWindow, dialog, ipcMain, shell} = require('electron');
 const fs = require('fs');
 const path = require('path');
 
@@ -10,6 +10,57 @@ function resolveIconPath() {
   return candidates.find((p) => fs.existsSync(p));
 }
 
+function getWorkspaceFilePath() {
+  return path.join(app.getPath('userData'), 'learningcompass-workspace.json');
+}
+
+function getLegacyWorkspaceFilePath() {
+  return path.join(app.getPath('userData'), 'axiomlab-workspace.json');
+}
+
+function registerStorageIpcHandlers() {
+  ipcMain.handle('axiomlab:get-storage-info', async () => ({
+    userDataPath: app.getPath('userData'),
+    workspaceFilePath: getWorkspaceFilePath(),
+  }));
+
+  ipcMain.handle('axiomlab:save-workspace', async (_event, json) => {
+    try {
+      const target = getWorkspaceFilePath();
+      fs.mkdirSync(path.dirname(target), {recursive: true});
+      fs.writeFileSync(target, String(json), 'utf8');
+      return {ok: true, path: target};
+    } catch (err) {
+      return {ok: false, error: err && err.message ? err.message : 'Write failed'};
+    }
+  });
+
+  ipcMain.handle('axiomlab:load-workspace', async () => {
+    try {
+      const target = getWorkspaceFilePath();
+      const source = fs.existsSync(target) ? target : getLegacyWorkspaceFilePath();
+      if (!fs.existsSync(source)) return {ok: false};
+      const raw = fs.readFileSync(source, 'utf8');
+      return {ok: true, data: raw, path: target};
+    } catch {
+      return {ok: false};
+    }
+  });
+
+  ipcMain.handle('axiomlab:save-as-dialog', async (_event, json) => {
+    const result = await dialog.showSaveDialog({
+      title: 'Save LearningCompass Workspace Backup',
+      defaultPath: path.join(app.getPath('documents'), 'learningcompass-workspace.json'),
+      filters: [{name: 'LearningCompass JSON Archive', extensions: ['json']}],
+    });
+    if (result.canceled || !result.filePath) {
+      return {ok: false, canceled: true};
+    }
+    fs.writeFileSync(result.filePath, String(json), 'utf8');
+    return {ok: true, path: result.filePath};
+  });
+}
+
 function createMainWindow() {
   const iconPath = resolveIconPath();
   const mainWindow = new BrowserWindow({
@@ -17,11 +68,12 @@ function createMainWindow() {
     height: 900,
     minWidth: 1024,
     minHeight: 680,
-    title: 'AxiomLab',
+    title: 'LearningCompass',
     backgroundColor: '#0b0e14',
     autoHideMenuBar: true,
     ...(iconPath ? {icon: iconPath} : {}),
     webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -44,6 +96,7 @@ function createMainWindow() {
 }
 
 app.whenReady().then(() => {
+  registerStorageIpcHandlers();
   createMainWindow();
 
   app.on('activate', () => {

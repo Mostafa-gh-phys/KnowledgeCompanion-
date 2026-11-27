@@ -100,3 +100,89 @@ test('buildBibtexEntry formats standard BibTeX citation', () => {
   assert.ok(bib.startsWith('@article{Gutzwiller1971,'));
   assert.ok(bib.includes('doi     = {10.1063/1.1665596}'));
 });
+
+import {
+  decodeUtf8Base64,
+  encodeUtf8Base64,
+  extractConceptMentions,
+  generateConceptMapFromNotebook,
+  getPaperDimensions,
+  parseBibtexEntries,
+  parseRisEntries,
+  parseZoteroApiItems,
+} from './importParsers';
+
+test('extractConceptMentions and generateConceptMapFromNotebook detect headings and build diagram', () => {
+  const nb = SEED_WORKSPACE_DATA.typedNotebooks[0];
+  const {matchedConceptIds, detectedLabels} = extractConceptMentions(
+    nb.content + '\n\n[[Spectral Form Factor]]',
+    SEED_WORKSPACE_DATA.concepts
+  );
+  assert.ok(matchedConceptIds.includes('concept-gutzwiller-formula'));
+  assert.ok(detectedLabels.includes('Spectral Form Factor'));
+
+  const generated = generateConceptMapFromNotebook(
+    nb,
+    SEED_WORKSPACE_DATA.concepts,
+    SEED_WORKSPACE_DATA.equations
+  );
+  assert.equal(generated.title, 'Mathematical Notes Map');
+  assert.ok(generated.nodes.length >= 4);
+  assert.ok(generated.edges.length >= 3);
+});
+
+test('parseBibtexEntries and parseRisEntries parse multi-entry scientific citations', () => {
+  const bib = `@article{Berry1985,
+  author = {Michael V. Berry},
+  title = {Semiclassical theory of spectral rigidity},
+  journal = {Proc. R. Soc. Lond. A},
+  year = {1985},
+  doi = {10.1098/rspa.1985.0078}
+}`;
+  const bibRefs = parseBibtexEntries(bib);
+  assert.equal(bibRefs.length, 1);
+  assert.equal(bibRefs[0].citeKey, 'Berry1985');
+  assert.equal(bibRefs[0].year, 1985);
+
+  const ris = `TY  - JOUR
+TI  - Periodic Orbits in Billiards
+AU  - Sinai, Yakov
+JO  - Russian Math Surveys
+PY  - 1970
+DO  - 10.1070/rm1970
+ER  -`;
+  const risRefs = parseRisEntries(ris);
+  assert.equal(risRefs.length, 1);
+  assert.equal(risRefs[0].citeKey, 'Sinai1970');
+});
+
+test('parseZoteroApiItems handles Zotero Web API items and ignores attachments', () => {
+  const refs = parseZoteroApiItems([
+    {key: 'ATT1', data: {key: 'ATT1', itemType: 'attachment', title: 'PDF'}},
+    {
+      key: 'ABC123',
+      data: {
+        key: 'ABC123',
+        itemType: 'journalArticle',
+        title: 'Berry Phase and Chern Numbers',
+        creators: [{firstName: 'David', lastName: 'Thouless'}],
+        date: '1982-08-09',
+        publicationTitle: 'Physical Review Letters',
+        DOI: '10.1103/PhysRevLett.49.405',
+      },
+    },
+  ]);
+  assert.equal(refs.length, 1);
+  assert.equal(refs[0].citeKey, 'Thouless1982');
+  assert.equal(refs[0].zoteroKey, 'ABC123');
+});
+
+test('UTF-8 Base64 roundtrip and Xournal++ paper dimensions work properly', () => {
+  const sample = 'Quantum Chaos · ħ → 0 · Schrödinger ψ(x)';
+  assert.equal(decodeUtf8Base64(encodeUtf8Base64(sample)), sample);
+
+  const wide = getPaperDimensions('canvas-wide');
+  assert.equal(wide.width, 1600);
+  assert.equal(wide.height, 1200);
+});
+

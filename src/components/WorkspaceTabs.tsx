@@ -2,6 +2,7 @@ import React from 'react';
 import {
   BookOpen,
   Columns2,
+  Compass,
   FileText,
   GitBranch,
   GraduationCap,
@@ -31,6 +32,8 @@ interface WorkspaceTabBarProps {
 
 export function getTabIcon(kind: WorkspaceTabKind) {
   switch (kind) {
+    case 'research-map':
+      return <Compass className="h-3.5 w-3.5" />;
     case 'concept-map':
       return <Network className="h-3.5 w-3.5" />;
     case 'knowledge-graph':
@@ -67,7 +70,7 @@ export const WorkspaceTabBar: React.FC<WorkspaceTabBarProps> = ({
   onSetSplitMode,
 }) => {
   return (
-    <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/90 px-2 dark:border-slate-800 dark:bg-[#0c1018]">
+    <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-theme-sidebar px-2 dark:border-slate-800">
       {/* Scrollable Tabs List */}
       <div
         role="tablist"

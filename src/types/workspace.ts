@@ -1,5 +1,6 @@
 export type NavSection =
   | 'concept-maps'
+  | 'research-map'
   | 'knowledge-graph'
   | 'concepts'
   | 'typed-notebooks'
@@ -10,6 +11,28 @@ export type NavSection =
   | 'references'
   | 'review'
   | 'settings';
+
+export type DayThemeId = 'day-clinical' | 'day-paper' | 'day-nordic';
+export type NightThemeId = 'night-obsidian' | 'night-midnight' | 'night-graphite';
+export type ThemeVariantId = DayThemeId | NightThemeId;
+
+export const THEME_OPTIONS: Array<{
+  id: ThemeVariantId;
+  label: string;
+  category: 'Day' | 'Night';
+  swatch: string;
+}> = [
+  {id: 'day-clinical', label: 'Clinical Daylight', category: 'Day', swatch: '#fafbfd'},
+  {id: 'day-paper', label: 'Archival Paper', category: 'Day', swatch: '#f6f4ef'},
+  {id: 'day-nordic', label: 'Nordic Mist', category: 'Day', swatch: '#f2f6fa'},
+  {id: 'night-obsidian', label: 'Obsidian Slate', category: 'Night', swatch: '#0b0e14'},
+  {id: 'night-midnight', label: 'Deep Midnight', category: 'Night', swatch: '#060a14'},
+  {id: 'night-graphite', label: 'Graphite Studio', category: 'Night', swatch: '#111317'},
+];
+
+export function isNightTheme(variant: ThemeVariantId): boolean {
+  return variant.startsWith('night-');
+}
 
 export type ConceptType =
   | 'Definition'
@@ -40,7 +63,7 @@ export interface ReviewQuestion {
   easeFactor: number;
   intervalDays: number;
   repetitions: number;
-  dueAt: string; // ISO date string
+  dueAt: string;
   lastReviewedAt?: string;
 }
 
@@ -77,7 +100,7 @@ export interface EquationSymbol {
 export interface Equation {
   id: string;
   title: string;
-  label: string; // e.g., Eq. (1.4)
+  label: string;
   latex: string;
   assumptions: string[];
   symbols: EquationSymbol[];
@@ -135,21 +158,72 @@ export interface ConceptMap {
   updatedAt: string;
 }
 
+export type ResearchStage =
+  | 'Question'
+  | 'Literature'
+  | 'Formalism'
+  | 'Experiment'
+  | 'Gap'
+  | 'Milestone';
+
+export type ResearchNodeStatus = 'Open' | 'In Progress' | 'Verified' | 'Blocked';
+
+export interface ResearchMapNode {
+  id: string;
+  title: string;
+  stage: ResearchStage;
+  status: ResearchNodeStatus;
+  notes: string;
+  x: number;
+  y: number;
+  linkedConceptId?: string;
+  linkedPdfId?: string;
+  linkedDerivationId?: string;
+}
+
+export interface ResearchMapEdge {
+  id: string;
+  fromNodeId: string;
+  toNodeId: string;
+  label: string;
+}
+
+export interface ResearchMap {
+  id: string;
+  title: string;
+  objective: string;
+  nodes: ResearchMapNode[];
+  edges: ResearchMapEdge[];
+  updatedAt: string;
+}
+
 export interface TypedNotebook {
   id: string;
   title: string;
   folder: string;
-  content: string; // Markdown + LaTeX ($...$, $$...$$)
+  content: string;
   linkedConceptIds: string[];
   linkedEquationIds: string[];
+  autoDetectConcepts?: boolean;
   updatedAt: string;
 }
 
+export type InkTool =
+  | 'pen'
+  | 'highlighter'
+  | 'eraser'
+  | 'line'
+  | 'rect'
+  | 'ellipse'
+  | 'text';
+
 export interface InkStroke {
   id: string;
-  tool: 'pen' | 'highlighter' | 'eraser';
+  tool: InkTool;
   color: string;
   width: number;
+  dashed?: boolean;
+  text?: string;
   points: Array<{x: number; y: number}>;
 }
 
@@ -159,12 +233,27 @@ export interface HandwrittenPage {
   strokes: InkStroke[];
 }
 
-export type PaperPattern = 'grid' | 'dot' | 'ruled' | 'blank';
+export type PaperPattern =
+  | 'grid'
+  | 'graph-mm'
+  | 'dot'
+  | 'ruled'
+  | 'cornell'
+  | 'canvas'
+  | 'blank';
+
+export type PaperSizeId =
+  | 'a4-portrait'
+  | 'a4-landscape'
+  | 'letter'
+  | 'a5'
+  | 'canvas-wide';
 
 export interface HandwrittenNotebook {
   id: string;
   title: string;
   paperPattern: PaperPattern;
+  paperSize?: PaperSizeId;
   pages: HandwrittenPage[];
   linkedConceptIds: string[];
   updatedAt: string;
@@ -208,7 +297,7 @@ export interface PdfDocument {
   annotations: PdfAnnotation[];
   bookmarks: PdfBookmark[];
   linkedConceptIds: string[];
-  uploadedDataUrl?: string; // Real uploaded PDF blob/data URL
+  uploadedDataUrl?: string;
   updatedAt: string;
 }
 
@@ -221,6 +310,8 @@ export interface ResearchReference {
   venue: string;
   arxivId?: string;
   doi?: string;
+  url?: string;
+  zoteroKey?: string;
   abstract: string;
   pdfId?: string;
   linkedConceptIds: string[];
@@ -230,6 +321,7 @@ export interface ResearchReference {
 
 export type WorkspaceTabKind =
   | 'concept-map'
+  | 'research-map'
   | 'knowledge-graph'
   | 'concept'
   | 'typed-notebook'
@@ -244,7 +336,7 @@ export type WorkspaceTabKind =
 export interface WorkspaceTab {
   id: string;
   kind: WorkspaceTabKind;
-  entityId: string; // e.g., map ID, derivation ID, or singleton module key
+  entityId: string;
   title: string;
 }
 
@@ -257,11 +349,29 @@ export type InspectorTarget =
   | {kind: 'reference'; id: string}
   | null;
 
+export interface GitHubSyncConfig {
+  repo: string; // owner/repo
+  branch: string;
+  filePath: string;
+  token: string;
+  lastSyncedAt?: string;
+  lastCommitSha?: string;
+}
+
+export interface ZoteroConfig {
+  libraryType: 'users' | 'groups';
+  libraryId: string;
+  apiKey: string;
+  lastSyncedAt?: string;
+}
+
 export interface WorkspaceSettings {
   theme: 'light' | 'dark';
+  themeVariant: ThemeVariantId;
   editorFontSize: number;
   showLineNumbers: boolean;
   defaultPaperPattern: PaperPattern;
+  defaultPaperSize: PaperSizeId;
   autoSaveEnabled: boolean;
   katexStrictMode: boolean;
 }
@@ -271,6 +381,7 @@ export interface WorkspaceData {
   equations: Equation[];
   derivations: Derivation[];
   conceptMaps: ConceptMap[];
+  researchMaps: ResearchMap[];
   typedNotebooks: TypedNotebook[];
   handwrittenNotebooks: HandwrittenNotebook[];
   pdfs: PdfDocument[];
@@ -286,4 +397,23 @@ export interface WorkspaceLayout {
   activePane: 'primary' | 'secondary';
   activeNav: NavSection;
   inspectorTarget: InspectorTarget;
+}
+
+export interface ProjectRecord {
+  id: string;
+  name: string;
+  domain: string;
+  description: string;
+  data: Omit<WorkspaceData, 'settings'>;
+  layout: WorkspaceLayout;
+  updatedAt: string;
+}
+
+export interface RootWorkspaceStore {
+  version: number;
+  activeProjectId: string;
+  projects: ProjectRecord[];
+  settings: WorkspaceSettings;
+  githubSync: GitHubSyncConfig;
+  zotero: ZoteroConfig;
 }

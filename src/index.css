@@ -7,6 +7,48 @@
     --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
     --font-serif: 'Source Serif 4', Georgia, serif;
     --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+
+    /* Day Clinical (Default) */
+    --app-canvas: #fafbfd;
+    --app-surface: #ffffff;
+    --app-sidebar: #f4f6f9;
+    --app-accent: #2563eb;
+  }
+
+  html[data-theme='day-paper'] {
+    --app-canvas: #f6f4ef;
+    --app-surface: #fcfbf7;
+    --app-sidebar: #efece4;
+    --app-accent: #1d4ed8;
+  }
+
+  html[data-theme='day-nordic'] {
+    --app-canvas: #f2f6fa;
+    --app-surface: #ffffff;
+    --app-sidebar: #eaf0f6;
+    --app-accent: #0284c7;
+  }
+
+  html.dark,
+  html[data-theme='night-obsidian'] {
+    --app-canvas: #0b0e14;
+    --app-surface: #0e121a;
+    --app-sidebar: #0c1018;
+    --app-accent: #3b82f6;
+  }
+
+  html.dark[data-theme='night-midnight'] {
+    --app-canvas: #060a14;
+    --app-surface: #0b1120;
+    --app-sidebar: #090e1a;
+    --app-accent: #38bdf8;
+  }
+
+  html.dark[data-theme='night-graphite'] {
+    --app-canvas: #111317;
+    --app-surface: #171a20;
+    --app-sidebar: #13161b;
+    --app-accent: #60a5fa;
   }
 
   html,
@@ -14,16 +56,28 @@
   #root {
     height: 100%;
     font-family: var(--font-sans);
-    background-color: #fafbfd;
+    background-color: var(--app-canvas);
     color: #0f172a;
   }
 
   html.dark,
   html.dark body,
   html.dark #root {
-    background-color: #0b0e14;
+    background-color: var(--app-canvas);
     color: #f1f5f9;
   }
+}
+
+.bg-theme-canvas {
+  background-color: var(--app-canvas);
+}
+
+.bg-theme-surface {
+  background-color: var(--app-surface);
+}
+
+.bg-theme-sidebar {
+  background-color: var(--app-sidebar);
 }
 
 .font-display {
@@ -81,4 +135,3 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 .katex-display > .katex {
   font-size: 1.04em;
 }
-

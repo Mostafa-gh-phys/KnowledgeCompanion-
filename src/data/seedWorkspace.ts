@@ -1,4 +1,9 @@
-import type {WorkspaceData, WorkspaceLayout} from '../types/workspace';
+import type {
+  ProjectRecord,
+  RootWorkspaceStore,
+  WorkspaceData,
+  WorkspaceLayout,
+} from '../types/workspace';
 
 export const SEED_WORKSPACE_DATA: WorkspaceData = {
   concepts: [
@@ -471,6 +476,73 @@ export const SEED_WORKSPACE_DATA: WorkspaceData = {
       updatedAt: '2026-11-26T10:00:00.000Z',
     },
   ],
+  researchMaps: [
+    {
+      id: 'rmap-quantum-chaos',
+      title: 'Quantum Chaos Research Roadmap',
+      objective:
+        'Connect periodic orbit cycle expansions to spectral rigidity Δ₃(L) and verify scar localization thresholds in chaotic billiards.',
+      nodes: [
+        {
+          id: 'rnode-1',
+          title: 'RQ1: Diagonal Approximation Breakdown',
+          stage: 'Question',
+          status: 'Verified',
+          notes: 'Why does Berry diagonal sum diverge beyond Heisenberg time τ > 1?',
+          x: 28,
+          y: 36,
+          linkedConceptId: 'concept-quantum-chaos',
+        },
+        {
+          id: 'rnode-2',
+          title: 'Lit: Gutzwiller (1971) & BGS (1984)',
+          stage: 'Literature',
+          status: 'Verified',
+          notes: 'Established trace formula amplitude weights and GOE spectral universality.',
+          x: 310,
+          y: 36,
+          linkedPdfId: 'pdf-research-paper',
+        },
+        {
+          id: 'rnode-3',
+          title: 'Formalism: Sieber–Richter Loop Pairs',
+          stage: 'Formalism',
+          status: 'In Progress',
+          notes: 'Include figure-eight self-encounters for off-diagonal τ² correction.',
+          x: 170,
+          y: 200,
+          linkedDerivationId: 'deriv-gutzwiller',
+        },
+        {
+          id: 'rnode-4',
+          title: 'Gap: Bifurcation Uniformization',
+          stage: 'Gap',
+          status: 'Open',
+          notes: 'Standard Van Vleck prefactor blows up when det(M_p - I) → 0.',
+          x: 28,
+          y: 364,
+          linkedConceptId: 'concept-gutzwiller-formula',
+        },
+        {
+          id: 'rnode-5',
+          title: 'Milestone: Sinai Billiard Unfolding Benchmark',
+          stage: 'Milestone',
+          status: 'In Progress',
+          notes: 'Compare unfolded 740-level spacing P(s) against Wigner surmise Eq. (4).',
+          x: 310,
+          y: 364,
+          linkedPdfId: 'pdf-bgs-1984',
+        },
+      ],
+      edges: [
+        {id: 'redge-1', fromNodeId: 'rnode-1', toNodeId: 'rnode-2', label: 'grounded by'},
+        {id: 'redge-2', fromNodeId: 'rnode-2', toNodeId: 'rnode-3', label: 'requires'},
+        {id: 'redge-3', fromNodeId: 'rnode-3', toNodeId: 'rnode-4', label: 'blocked by'},
+        {id: 'redge-4', fromNodeId: 'rnode-3', toNodeId: 'rnode-5', label: 'validates'},
+      ],
+      updatedAt: '2026-11-27T09:00:00.000Z',
+    },
+  ],
   typedNotebooks: [
     {
       id: 'nb-math-notes',
@@ -523,6 +595,7 @@ $$t_E \\approx \\frac{1}{\\lambda_{\\max}} \\ln\\left(\\frac{S_0}{\\hbar}\\right
       id: 'hnb-phase-space',
       title: 'Phase Space & Caustic Sketchbook',
       paperPattern: 'dot',
+      paperSize: 'a4-portrait',
       linkedConceptIds: ['concept-maslov-index', 'concept-semiclassical-prop'],
       pages: [
         {
@@ -764,9 +837,11 @@ $$t_E \\approx \\frac{1}{\\lambda_{\\max}} \\ln\\left(\\frac{S_0}{\\hbar}\\right
   ],
   settings: {
     theme: 'light',
+    themeVariant: 'day-clinical',
     editorFontSize: 14,
     showLineNumbers: true,
     defaultPaperPattern: 'dot',
+    defaultPaperSize: 'a4-portrait',
     autoSaveEnabled: true,
     katexStrictMode: false,
   },
@@ -806,3 +881,280 @@ export const SEED_LAYOUT: WorkspaceLayout = {
   activeNav: 'concept-maps',
   inspectorTarget: {kind: 'concept', id: 'concept-quantum-chaos'},
 };
+
+const {settings: _omittedSettings, ...QUANTUM_PROJECT_DATA} = SEED_WORKSPACE_DATA;
+
+export const SEED_PROJECT_QUANTUM_CHAOS: ProjectRecord = {
+  id: 'proj-quantum-chaos',
+  name: 'Quantum Chaos & Semiclassics',
+  domain: 'Semiclassical Physics',
+  description: 'Periodic-orbit trace formulas, Maslov phases, and random matrix spectral universality.',
+  data: QUANTUM_PROJECT_DATA,
+  layout: SEED_LAYOUT,
+  updatedAt: '2026-11-27T09:00:00.000Z',
+};
+
+export const SEED_PROJECT_TOPOLOGICAL: ProjectRecord = {
+  id: 'proj-topological-matter',
+  name: 'Topological Phases & Berry Curvature',
+  domain: 'Condensed Matter',
+  description: 'Adiabatic geometric phases, Chern insulators, and bulk–boundary correspondence.',
+  updatedAt: '2026-11-27T08:30:00.000Z',
+  data: {
+    concepts: [
+      {
+        id: 'concept-berry-phase',
+        title: 'Berry Phase',
+        type: 'Phenomenon',
+        domain: 'Geometric Quantum Mechanics',
+        description:
+          'Gauge-invariant geometric phase acquired by an eigenstate transported adiabatically around a closed loop in parameter space.',
+        equationIds: ['eq-berry-curvature'],
+        notebookIds: ['nb-chern-notes'],
+        inlineNotes: 'Distinct from the dynamical phase; depends solely on the path geometry in projective Hilbert space.',
+        relationships: [
+          {
+            id: 'rel-topo-1',
+            targetConceptId: 'concept-chern-number',
+            kind: 'derives',
+            note: 'Integrating Berry curvature over BZ gives integer Chern invariant',
+          },
+        ],
+        attachments: [],
+        referenceIds: ['ref-tknn-1982'],
+        reviewQuestions: [
+          {
+            id: 'rq-topo-1',
+            question: 'Why does the Berry phase remain invariant under local U(1) gauge transformations |n(R)⟩ → e^{iα(R)}|n(R)⟩?',
+            answer: 'Because the line integral ∮ A(R)·dR picks up ∮ ∇α·dR = 2πm, leaving exp(iγ) unchanged.',
+            easeFactor: 2.5,
+            intervalDays: 1,
+            repetitions: 0,
+            dueAt: '2026-11-27T00:00:00.000Z',
+          },
+        ],
+        updatedAt: '2026-11-27T08:00:00.000Z',
+      },
+      {
+        id: 'concept-chern-number',
+        title: 'Chern Number',
+        type: 'Definition',
+        domain: 'Band Topology',
+        description:
+          'First Chern class integer topological invariant obtained by integrating the Berry curvature over a closed 2D Brillouin zone torus.',
+        equationIds: ['eq-berry-curvature'],
+        notebookIds: ['nb-chern-notes'],
+        inlineNotes: 'Quantizes the Hall conductance σ_xy = (e²/h) C in Chern insulators.',
+        relationships: [],
+        attachments: [],
+        referenceIds: ['ref-tknn-1982'],
+        reviewQuestions: [],
+        updatedAt: '2026-11-27T08:10:00.000Z',
+      },
+    ],
+    equations: [
+      {
+        id: 'eq-berry-curvature',
+        title: 'TKNN Chern Invariant',
+        label: 'Eq. (1)',
+        latex: 'C_n = \\frac{1}{2\\pi} \\int_{\\mathrm{BZ}} d^2 k\\; \\Omega_n(\\mathbf{k}), \\qquad \\Omega_n(\\mathbf{k}) = i\\left(\\langle \\partial_{k_x} u_n | \\partial_{k_y} u_n \\rangle - \\langle \\partial_{k_y} u_n | \\partial_{k_x} u_n \\rangle\\right)',
+        assumptions: ['Isolated energy band n separated by a bulk gap across the entire Brillouin zone.'],
+        symbols: [
+          {symbol: 'C_n', meaning: 'First Chern number of band n', unitsOrDomain: 'ℤ'},
+          {symbol: '\\Omega_n(\\mathbf{k})', meaning: 'Berry curvature in momentum space', unitsOrDomain: 'L²'},
+        ],
+        derivationIds: ['deriv-chern'],
+        referenceIds: ['ref-tknn-1982'],
+        conceptIds: ['concept-berry-phase', 'concept-chern-number'],
+        updatedAt: '2026-11-27T08:05:00.000Z',
+      },
+    ],
+    derivations: [
+      {
+        id: 'deriv-chern',
+        title: 'Kubo Hall Conductance to Chern Number',
+        summary: 'Derives quantized Hall conductivity from linear response over filled Bloch bands.',
+        domain: 'Topological Band Theory',
+        conceptIds: ['concept-chern-number'],
+        referenceIds: ['ref-tknn-1982'],
+        steps: [
+          {
+            id: 'tknn-s1',
+            title: '1. Kubo Formula for Transverse Conductivity',
+            latex: '\\sigma_{xy} = \\frac{e^2}{\\hbar} \\int_{\\mathrm{BZ}} \\frac{d^2 k}{(2\\pi)^2} \\sum_{n \\in \\mathrm{occ}} \\Omega_n(\\mathbf{k})',
+            justification: 'Evaluate current–current correlator between filled and empty Bloch states.',
+            linkedEquationId: 'eq-berry-curvature',
+          },
+        ],
+        updatedAt: '2026-11-27T08:15:00.000Z',
+      },
+    ],
+    conceptMaps: [
+      {
+        id: 'map-topological-phases',
+        title: 'Topological Band Theory Map',
+        description: 'Links Bloch bundle geometry to quantized Hall transport.',
+        nodes: [
+          {
+            id: 'tnode-1',
+            conceptId: 'concept-berry-phase',
+            label: 'Berry Phase',
+            subtitle: 'Phenomenon · Holonomy',
+            x: 120,
+            y: 120,
+            category: 'Phenomenon',
+          },
+          {
+            id: 'tnode-2',
+            conceptId: 'concept-chern-number',
+            label: 'Chern Number',
+            subtitle: 'Definition · ℤ Invariant',
+            x: 420,
+            y: 120,
+            category: 'Definition',
+            linkedEquationId: 'eq-berry-curvature',
+          },
+        ],
+        edges: [{id: 'tedge-1', fromNodeId: 'tnode-1', toNodeId: 'tnode-2', label: 'integrates over T²'}],
+        updatedAt: '2026-11-27T08:20:00.000Z',
+      },
+    ],
+    researchMaps: [
+      {
+        id: 'rmap-topological',
+        title: 'Chern Insulator Research Map',
+        objective: 'Investigate disorder robustness of chiral edge modes against bulk mobility gaps.',
+        nodes: [
+          {
+            id: 'tr-1',
+            title: 'RQ1: Edge Mode Backscattering Threshold',
+            stage: 'Question',
+            status: 'Open',
+            notes: 'How strong must short-range disorder be to close the mobility gap?',
+            x: 60,
+            y: 80,
+            linkedConceptId: 'concept-chern-number',
+          },
+          {
+            id: 'tr-2',
+            title: 'Lit: TKNN (1982) Quantized Hall Paper',
+            stage: 'Literature',
+            status: 'Verified',
+            notes: 'Core formulation of Chern integer invariance.',
+            x: 340,
+            y: 80,
+            linkedPdfId: 'pdf-tknn-1982',
+          },
+        ],
+        edges: [{id: 'tre-1', fromNodeId: 'tr-1', toNodeId: 'tr-2', label: 'builds on'}],
+        updatedAt: '2026-11-27T08:25:00.000Z',
+      },
+    ],
+    typedNotebooks: [
+      {
+        id: 'nb-chern-notes',
+        title: 'Bloch Bundle Notes',
+        folder: 'Band Topology',
+        linkedConceptIds: ['concept-berry-phase', 'concept-chern-number'],
+        linkedEquationIds: ['eq-berry-curvature'],
+        content: `# Bloch Bundle & Berry Curvature\n\nOver a 2D Brillouin zone torus $T^2$, the **Berry Phase** curvature integrates to an integer **Chern Number**:\n\n$$C_n = \\frac{1}{2\\pi}\\int_{\\mathrm{BZ}} d^2 k\\; \\Omega_n(\\mathbf{k})$$`,
+        updatedAt: '2026-11-27T08:25:00.000Z',
+      },
+    ],
+    handwrittenNotebooks: [
+      {
+        id: 'hnb-haldane',
+        title: 'Haldane Honeycomb Lattice Sketch',
+        paperPattern: 'cornell',
+        paperSize: 'a4-portrait',
+        linkedConceptIds: ['concept-chern-number'],
+        pages: [{id: 'thp-1', pageNumber: 1, strokes: []}],
+        updatedAt: '2026-11-27T08:20:00.000Z',
+      },
+    ],
+    pdfs: [
+      {
+        id: 'pdf-tknn-1982',
+        title: 'Quantized Hall Conductance (TKNN 1982).pdf',
+        authors: 'D. J. Thouless, M. Kohmoto, M. P. Nightingale, M. den Nijs',
+        year: 1982,
+        venue: 'Physical Review Letters 49, 405',
+        doi: '10.1103/PhysRevLett.49.405',
+        pageCount: 1,
+        fileSizeLabel: '620 KB',
+        abstract: 'Shows that the Kubo Hall conductivity of a 2D periodic electron gas is quantized in integer multiples of e²/h.',
+        linkedConceptIds: ['concept-chern-number'],
+        bookmarks: [{id: 'tbm-1', pageNumber: 1, label: 'TKNN Integer Formula'}],
+        annotations: [],
+        pages: [
+          {
+            pageNumber: 1,
+            heading: 'Quantized Hall Conductance in a Periodic Potential',
+            paragraphs: [
+              'For any non-degenerate magnetic Bloch band separated by finite energy gaps, integrating the Berry curvature around the magnetic Brillouin zone yields an exact integer topological invariant.',
+            ],
+            equations: ['\\sigma_{xy} = \\frac{e^2}{h} C'],
+          },
+        ],
+        updatedAt: '2026-11-27T08:00:00.000Z',
+      },
+    ],
+    references: [
+      {
+        id: 'ref-tknn-1982',
+        citeKey: 'Thouless1982',
+        title: 'Quantized Hall Conductance in a Two-Dimensional Periodic Potential',
+        authors: 'D. J. Thouless, M. Kohmoto, M. P. Nightingale, M. den Nijs',
+        year: 1982,
+        venue: 'Physical Review Letters 49, 405',
+        doi: '10.1103/PhysRevLett.49.405',
+        abstract: 'Establishes the topological Chern-number quantization of the integer quantum Hall effect.',
+        pdfId: 'pdf-tknn-1982',
+        linkedConceptIds: ['concept-berry-phase', 'concept-chern-number'],
+        tags: ['topological', 'chern-number', 'hall-effect'],
+        readStatus: 'Synthesized',
+      },
+    ],
+  },
+  layout: {
+    tabs: [
+      {
+        id: 'tab-rmap-topological',
+        kind: 'research-map',
+        entityId: 'rmap-topological',
+        title: 'Chern Insulator Research Map',
+      },
+      {
+        id: 'tab-nb-chern',
+        kind: 'typed-notebook',
+        entityId: 'nb-chern-notes',
+        title: 'Bloch Bundle Notes',
+      },
+    ],
+    activeTabId: 'tab-rmap-topological',
+    secondaryTabId: 'tab-nb-chern',
+    splitMode: 'none',
+    activePane: 'primary',
+    activeNav: 'research-map',
+    inspectorTarget: {kind: 'concept', id: 'concept-berry-phase'},
+  },
+};
+
+export const SEED_ROOT_STORE: RootWorkspaceStore = {
+  version: 2,
+  activeProjectId: SEED_PROJECT_QUANTUM_CHAOS.id,
+  projects: [SEED_PROJECT_QUANTUM_CHAOS, SEED_PROJECT_TOPOLOGICAL],
+  settings: SEED_WORKSPACE_DATA.settings,
+  githubSync: {
+    repo: '',
+    branch: 'main',
+    filePath: 'learningcompass-workspace.json',
+    token: '',
+  },
+  zotero: {
+    libraryType: 'users',
+    libraryId: '',
+    apiKey: '',
+  },
+};
+

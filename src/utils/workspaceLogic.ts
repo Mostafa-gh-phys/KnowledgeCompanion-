@@ -80,6 +80,14 @@ export function searchWorkspaceItems(data: WorkspaceData, rawQuery: string): Sea
       subtitle: `Concept Map · ${m.nodes.length} nodes`,
       keywords: `${m.title} ${m.description} ${m.nodes.map((n) => n.label).join(' ')}`.toLowerCase(),
     })),
+    ...(data.researchMaps ?? []).map((rm) => ({
+      id: `research-map:${rm.id}`,
+      kind: 'research-map' as const,
+      entityId: rm.id,
+      title: rm.title,
+      subtitle: `Research Map · ${rm.nodes.length} stages`,
+      keywords: `${rm.title} ${rm.objective} ${rm.nodes.map((n) => `${n.title} ${n.stage}`).join(' ')}`.toLowerCase(),
+    })),
     ...data.concepts.map((c) => ({
       id: `concept:${c.id}`,
       kind: 'concept' as const,

@@ -76,7 +76,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
     return (
       <aside
         aria-label="Context inspector"
-        className="flex h-full w-80 shrink-0 flex-col border-l border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0e121a]"
+        className="flex h-full w-80 shrink-0 flex-col border-l border-slate-200 bg-theme-surface dark:border-slate-800"
       >
         {renderHeader('Inspector', 'No selection', <Sparkles className="h-3.5 w-3.5" />)}
         <div className="p-4 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
@@ -100,7 +100,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
     return (
       <aside
         aria-label="Concept inspector"
-        className="flex h-full w-80 shrink-0 flex-col border-l border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0e121a]"
+        className="flex h-full w-80 shrink-0 flex-col border-l border-slate-200 bg-theme-surface dark:border-slate-800"
       >
         {renderHeader('Concept Inspector', concept.title, <Sparkles className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />)}
 
@@ -486,7 +486,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
     return (
       <aside
         aria-label="Equation inspector"
-        className="flex h-full w-80 shrink-0 flex-col border-l border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0e121a]"
+        className="flex h-full w-80 shrink-0 flex-col border-l border-slate-200 bg-theme-surface dark:border-slate-800"
       >
         {renderHeader('Equation Inspector', `${eq.label} · ${eq.title}`, <Sigma className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />)}
 
@@ -714,7 +714,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
     return (
       <aside
         aria-label="PDF inspector"
-        className="flex h-full w-80 shrink-0 flex-col border-l border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0e121a]"
+        className="flex h-full w-80 shrink-0 flex-col border-l border-slate-200 bg-theme-surface dark:border-slate-800"
       >
         {renderHeader('PDF Inspector', pdf.title, <FileText className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />)}
 
@@ -978,7 +978,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   return (
     <aside
       aria-label="Context inspector"
-      className="flex h-full w-80 shrink-0 flex-col border-l border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0e121a]"
+      className="flex h-full w-80 shrink-0 flex-col border-l border-slate-200 bg-theme-surface dark:border-slate-800"
     >
       {renderHeader('Inspector', 'Linked Entities', <Link2 className="h-3.5 w-3.5 text-blue-600" />)}
       <div className="flex-1 overflow-y-auto p-4 space-y-3 text-xs">

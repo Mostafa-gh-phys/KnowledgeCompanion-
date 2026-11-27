@@ -41,7 +41,7 @@ jobs:
           fi
           echo "APP_VERSION=$CLEAN_VERSION" >> "$GITHUB_ENV"
           echo "TAG_NAME=v$CLEAN_VERSION" >> "$GITHUB_ENV"
-          echo "Building AxiomLab AppImage version $CLEAN_VERSION"
+          echo "Building LearningCompass AppImage version $CLEAN_VERSION"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -72,21 +72,53 @@ jobs:
                 raw[rowStart] = 0;
                 for (let x = 0; x < W; x++) {
                   const idx = rowStart + 1 + x * 4;
-                  const dx = Math.abs(x - 255.5);
-                  const dy = Math.abs(y - 255.5);
-                  const rx = Math.max(0, dx - 156);
-                  const ry = Math.max(0, dy - 156);
-                  if (rx * rx + ry * ry > 64 * 64) continue;
-                  let r = 14, g = 20, b = 32, a = 255;
-                  const dist = Math.hypot(x - 256, y - 256);
-                  if (Math.abs(dist - 122) <= 10) { r = 37; g = 99; b = 235; }
-                  const nx = (x - 256) / 110, ny = (y - 266) / 110;
-                  if (ny >= -0.78 && ny <= 0.65) {
-                    const l = Math.abs(nx + 0.48 * (ny + 0.78));
-                    const ri = Math.abs(nx - 0.48 * (ny + 0.78));
-                    const c = Math.abs(ny - 0.16) < 0.08 && Math.abs(nx) < 0.44;
-                    if (l < 0.095 || ri < 0.095 || c) { r = 248; g = 250; b = 252; }
+                  const dist = Math.hypot(x - 255.5, y - 255.5);
+                  if (dist > 238) continue;
+
+                  // Warm ivory-to-cream circular gradient + amber ring
+                  const t = Math.min(1, Math.max(0, (x + y) / (W + H)));
+                  let r = Math.round(255 - t * 2), g = Math.round(253 - t * 23), b = Math.round(247 - t * 109), a = 255;
+                  if (dist >= 220) { r = 217; g = 119; b = 6; }
+                  else if (Math.abs(dist - 196) <= 4) { r = 245; g = 158; b = 11; }
+
+                  // Cardinal ticks
+                  const onVertTick = Math.abs(x - 256) <= 6 && (Math.abs(y - 54) <= 16 || Math.abs(y - 458) <= 16);
+                  const onHorizTick = Math.abs(y - 256) <= 6 && (Math.abs(x - 54) <= 16 || Math.abs(x - 458) <= 16);
+                  if (onVertTick || onHorizTick) { r = 180; g = 83; b = 9; }
+
+                  // Open book pages background
+                  const bx = (x - 256) / 150, by = (y - 260) / 96;
+                  if (Math.abs(bx) <= 1.0 && Math.abs(bx) >= 0.02) {
+                    const arch = -0.14 * Math.sin(Math.abs(bx) * Math.PI) + 0.12 * (1 - Math.abs(bx));
+                    const topY = -0.78 + arch;
+                    const botY = 0.72 + arch;
+                    if (by >= topY && by <= botY) {
+                      const onBorder = Math.abs(by - topY) < 0.07 || Math.abs(by - botY) < 0.07 || Math.abs(Math.abs(bx) - 1.0) < 0.045;
+                      if (onBorder) { r = 146; g = 64; b = 14; }
+                      else if (bx < 0) { r = 255; g = 253; b = 249; }
+                      else { r = 254; g = 246; b = 228; }
+                    }
                   }
+                  if (Math.abs(x - 256) <= 4 && by >= -0.68 && by <= 0.84) { r = 146; g = 64; b = 14; }
+
+                  // Rotated 38-deg compass needle (warm terracotta North, amber-bronze South)
+                  const ang = -38 * Math.PI / 180;
+                  const dxp = x - 256, dyp = y - 256;
+                  const rxn = dxp * Math.cos(ang) - dyp * Math.sin(ang);
+                  const ryn = dxp * Math.sin(ang) + dyp * Math.cos(ang);
+                  const halfW = 46 * (1 - Math.min(1, Math.abs(ryn) / 145));
+                  if (Math.abs(ryn) <= 145 && Math.abs(rxn) <= halfW) {
+                    if (ryn < 0) {
+                      if (rxn >= 0) { r = 194; g = 65; b = 12; }
+                      else { r = 234; g = 88; b = 12; }
+                    } else {
+                      if (rxn >= 0) { r = 120; g = 53; b = 15; }
+                      else { r = 180; g = 83; b = 9; }
+                    }
+                  }
+                  if (dist <= 28) { r = 255; g = 253; b = 247; }
+                  if (dist >= 20 && dist <= 28) { r = 120; g = 53; b = 15; }
+                  if (dist <= 11) { r = 194; g = 65; b = 12; }
                   raw[idx] = r; raw[idx+1] = g; raw[idx+2] = b; raw[idx+3] = a;
                 }
               }
@@ -139,7 +171,7 @@ jobs:
       - name: Upload AppImage artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AxiomLab-${{ env.APP_VERSION }}-linux-x86_64-AppImage
+          name: LearningCompass-${{ env.APP_VERSION }}-linux-x86_64-AppImage
           path: release/*.AppImage
           if-no-files-found: error
           retention-days: 30
@@ -149,7 +181,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG_NAME }}
-          name: AxiomLab ${{ env.TAG_NAME }}
+          name: LearningCompass ${{ env.TAG_NAME }}
           draft: false
           prerelease: ${{ contains(env.APP_VERSION, '-') }}
           generate_release_notes: true

@@ -1,21 +1,28 @@
 import React, {useCallback, useEffect, useState} from 'react';
-import {SEED_LAYOUT, SEED_WORKSPACE_DATA} from './data/seedWorkspace';
-import type {
-  Concept,
-  ConceptMap,
-  Derivation,
-  Equation,
-  HandwrittenNotebook,
-  InspectorTarget,
-  NavSection,
-  PdfDocument,
-  ResearchReference,
-  TypedNotebook,
-  WorkspaceData,
-  WorkspaceLayout,
-  WorkspaceSettings,
-  WorkspaceTab,
-  WorkspaceTabKind,
+import {SEED_ROOT_STORE} from './data/seedWorkspace';
+import {
+  isNightTheme,
+  type Concept,
+  type ConceptMap,
+  type Derivation,
+  type Equation,
+  type GitHubSyncConfig,
+  type HandwrittenNotebook,
+  type InspectorTarget,
+  type NavSection,
+  type PdfDocument,
+  type ProjectRecord,
+  type ResearchMap,
+  type ResearchReference,
+  type RootWorkspaceStore,
+  type ThemeVariantId,
+  type TypedNotebook,
+  type WorkspaceData,
+  type WorkspaceLayout,
+  type WorkspaceSettings,
+  type WorkspaceTab,
+  type WorkspaceTabKind,
+  type ZoteroConfig,
 } from './types/workspace';
 import {
   closeTabInLayout,
@@ -27,11 +34,14 @@ import {
   undoHistory,
   type HistoryStack,
 } from './utils/workspaceLogic';
+import {generateConceptMapFromNotebook} from './utils/importParsers';
+import {saveJsonToLocalDrive} from './utils/remoteSync';
 import {TopToolbar, type NewItemKind} from './components/TopToolbar';
 import {LeftSidebar} from './components/LeftSidebar';
 import {RightInspector} from './components/RightInspector';
 import {WorkspaceTabBar} from './components/WorkspaceTabs';
 import {ConceptMapView} from './components/views/ConceptMapView';
+import {ResearchMapView} from './components/views/ResearchMapView';
 import {KnowledgeGraphView} from './components/views/KnowledgeGraphView';
 import {DerivationView} from './components/views/DerivationView';
 import {PdfLibraryView} from './components/views/PdfLibraryView';
@@ -44,44 +54,83 @@ import {ReviewView} from './components/views/ReviewView';
 import {SettingsView} from './components/views/SettingsView';
 import {CommandPaletteModal, GlobalSearchModal} from './components/CommandOverlays';
 
-const STORAGE_KEY_DATA = 'axiomlab_workspace_data_v1';
-const STORAGE_KEY_LAYOUT = 'axiomlab_workspace_layout_v1';
+const STORAGE_KEY_ROOT = 'learningcompass_root_store_v1';
+const LEGACY_STORAGE_ROOT = 'axiomlab_root_store_v2';
+const LEGACY_STORAGE_DATA = 'axiomlab_workspace_data_v1';
+const LEGACY_STORAGE_LAYOUT = 'axiomlab_workspace_layout_v1';
 
-function loadInitialData(): WorkspaceData {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY_DATA);
-    if (raw) {
-      const parsed = JSON.parse(raw) as WorkspaceData;
-      if (parsed && Array.isArray(parsed.concepts) && Array.isArray(parsed.equations)) {
-        return parsed;
-      }
-    }
-  } catch {
-    // Fallback to seed data
-  }
-  return SEED_WORKSPACE_DATA;
+function normalizeStore(raw: Partial<RootWorkspaceStore>): RootWorkspaceStore {
+  const projects = (raw.projects ?? SEED_ROOT_STORE.projects).map((p) => ({
+    ...p,
+    data: {
+      ...p.data,
+      researchMaps: p.data.researchMaps ?? [],
+    },
+  }));
+  const settings: WorkspaceSettings = {
+    ...SEED_ROOT_STORE.settings,
+    ...(raw.settings ?? {}),
+  };
+  return {
+    version: 2,
+    activeProjectId:
+      projects.some((p) => p.id === raw.activeProjectId) && raw.activeProjectId
+        ? raw.activeProjectId
+        : projects[0]?.id ?? SEED_ROOT_STORE.activeProjectId,
+    projects,
+    settings,
+    githubSync: {...SEED_ROOT_STORE.githubSync, ...(raw.githubSync ?? {})},
+    zotero: {...SEED_ROOT_STORE.zotero, ...(raw.zotero ?? {})},
+  };
 }
 
-function loadInitialLayout(): WorkspaceLayout {
+function loadInitialStore(): RootWorkspaceStore {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_LAYOUT);
-    if (raw) {
-      const parsed = JSON.parse(raw) as WorkspaceLayout;
-      if (parsed && Array.isArray(parsed.tabs) && parsed.tabs.length > 0) {
-        return parsed;
+    const rawV2 =
+      localStorage.getItem(STORAGE_KEY_ROOT) ?? localStorage.getItem(LEGACY_STORAGE_ROOT);
+    if (rawV2) {
+      const parsed = JSON.parse(rawV2) as RootWorkspaceStore;
+      if (parsed && Array.isArray(parsed.projects) && parsed.projects.length > 0) {
+        return normalizeStore(parsed);
+      }
+    }
+
+    // Migrate legacy v1 single-workspace storage into Project 1
+    const rawV1Data = localStorage.getItem(LEGACY_STORAGE_DATA);
+    if (rawV1Data) {
+      const v1Data = JSON.parse(rawV1Data) as WorkspaceData;
+      const rawV1Layout = localStorage.getItem(LEGACY_STORAGE_LAYOUT);
+      const v1Layout = rawV1Layout
+        ? (JSON.parse(rawV1Layout) as WorkspaceLayout)
+        : SEED_ROOT_STORE.projects[0].layout;
+      if (v1Data && Array.isArray(v1Data.concepts)) {
+        const {settings, ...projectData} = v1Data;
+        const migratedProject: ProjectRecord = {
+          ...SEED_ROOT_STORE.projects[0],
+          data: {
+            ...projectData,
+            researchMaps:
+              v1Data.researchMaps ?? SEED_ROOT_STORE.projects[0].data.researchMaps,
+          },
+          layout: v1Layout,
+        };
+        return normalizeStore({
+          ...SEED_ROOT_STORE,
+          settings: {...SEED_ROOT_STORE.settings, ...(settings ?? {})},
+          projects: [migratedProject, SEED_ROOT_STORE.projects[1]],
+        });
       }
     }
   } catch {
-    // Fallback to seed layout
+    // Fallback to seed store
   }
-  return SEED_LAYOUT;
+  return SEED_ROOT_STORE;
 }
 
 export default function App() {
-  const [history, setHistory] = useState<HistoryStack<WorkspaceData>>(() =>
-    createHistory(loadInitialData())
+  const [history, setHistory] = useState<HistoryStack<RootWorkspaceStore>>(() =>
+    createHistory(loadInitialStore())
   );
-  const [layout, setLayout] = useState<WorkspaceLayout>(() => loadInitialLayout());
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -89,37 +138,81 @@ export default function App() {
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving'>('saved');
   const [pdfPageJump, setPdfPageJump] = useState<{pdfId: string; page: number} | null>(null);
 
-  const data = history.present;
+  const rootStore = history.present;
+  const activeProject =
+    rootStore.projects.find((p) => p.id === rootStore.activeProjectId) ?? rootStore.projects[0];
+  const data: WorkspaceData = {
+    ...activeProject.data,
+    settings: rootStore.settings,
+  };
+  const layout = activeProject.layout;
 
-  // Apply light / dark theme class on <html>
+  // Apply Day / Night theme variant + .dark class on <html>
   useEffect(() => {
-    const root = document.documentElement;
-    if (data.settings.theme === 'dark') {
-      root.classList.add('dark');
+    const html = document.documentElement;
+    const variant = rootStore.settings.themeVariant || 'day-clinical';
+    html.setAttribute('data-theme', variant);
+    if (isNightTheme(variant) || rootStore.settings.theme === 'dark') {
+      html.classList.add('dark');
     } else {
-      root.classList.remove('dark');
+      html.classList.remove('dark');
     }
-  }, [data.settings.theme]);
+  }, [rootStore.settings.theme, rootStore.settings.themeVariant]);
 
-  // Persist workspace data & layout to localStorage
+  // Persist RootWorkspaceStore to browser localStorage + Electron disk (if AppImage)
   useEffect(() => {
-    if (!data.settings.autoSaveEnabled) return;
+    if (!rootStore.settings.autoSaveEnabled) return;
     setSaveStatus('saving');
     const timer = setTimeout(() => {
+      const serialized = JSON.stringify(rootStore);
       try {
-        localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(data));
-        localStorage.setItem(STORAGE_KEY_LAYOUT, JSON.stringify(layout));
+        localStorage.setItem(STORAGE_KEY_ROOT, serialized);
       } catch {
         // Ignore quota errors
+      }
+      if (window.axiomElectron?.saveWorkspaceToDisk) {
+        void window.axiomElectron.saveWorkspaceToDisk(serialized);
       }
       setSaveStatus('saved');
     }, 180);
     return () => clearTimeout(timer);
-  }, [data, layout]);
+  }, [rootStore]);
 
-  const commitData = useCallback((updater: (prev: WorkspaceData) => WorkspaceData) => {
+  const commitRoot = useCallback((updater: (prev: RootWorkspaceStore) => RootWorkspaceStore) => {
     setHistory((prevHistory) => pushHistory(prevHistory, updater(prevHistory.present)));
   }, []);
+
+  const updateActiveProjectData = useCallback(
+    (updater: (prev: Omit<WorkspaceData, 'settings'>) => Omit<WorkspaceData, 'settings'>) => {
+      commitRoot((prevRoot) => ({
+        ...prevRoot,
+        projects: prevRoot.projects.map((p) =>
+          p.id === prevRoot.activeProjectId
+            ? {...p, data: updater(p.data), updatedAt: new Date().toISOString()}
+            : p
+        ),
+      }));
+    },
+    [commitRoot]
+  );
+
+  // Layout updates don't clutter undo history stack — update present cleanly
+  const setLayout = useCallback(
+    (updater: (prev: WorkspaceLayout) => WorkspaceLayout) => {
+      setHistory((prevHistory) => ({
+        ...prevHistory,
+        present: {
+          ...prevHistory.present,
+          projects: prevHistory.present.projects.map((p) =>
+            p.id === prevHistory.present.activeProjectId
+              ? {...p, layout: updater(p.layout)}
+              : p
+          ),
+        },
+      }));
+    },
+    []
+  );
 
   const handleUndo = useCallback(() => {
     setHistory((h) => undoHistory(h));
@@ -129,7 +222,7 @@ export default function App() {
     setHistory((h) => redoHistory(h));
   }, []);
 
-  // Global keyboard shortcuts (Cmd+K, Cmd+P, Ctrl+Z, Ctrl+Shift+Z)
+  // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
@@ -171,6 +264,11 @@ export default function App() {
         const firstConcept = map?.nodes.find((n) => n.conceptId)?.conceptId;
         if (firstConcept) return {kind: 'concept', id: firstConcept};
       }
+      if (kind === 'research-map') {
+        const rmap = currentData.researchMaps.find((rm) => rm.id === entityId);
+        const firstConcept = rmap?.nodes.find((n) => n.linkedConceptId)?.linkedConceptId;
+        if (firstConcept) return {kind: 'concept', id: firstConcept};
+      }
       if (kind === 'derivation') {
         const deriv = currentData.derivations.find((d) => d.id === entityId);
         const firstEq = deriv?.steps.find((s) => s.linkedEquationId)?.linkedEquationId;
@@ -210,8 +308,155 @@ export default function App() {
         };
       });
     },
-    [data, inferInspectorForTab]
+    [data, inferInspectorForTab, setLayout]
   );
+
+  const handleSelectProject = (projectId: string) => {
+    setHistory((prev) => ({
+      ...prev,
+      present: {
+        ...prev.present,
+        activeProjectId: projectId,
+      },
+    }));
+  };
+
+  const handleCreateProject = (name: string, domain: string) => {
+    const ts = Date.now();
+    const rmapId = `rmap-${ts}`;
+    const mapId = `map-${ts}`;
+    const nbId = `nb-${ts}`;
+    const newProj: ProjectRecord = {
+      id: `proj-${ts}`,
+      name,
+      domain,
+      description: `Research workspace for ${name}.`,
+      updatedAt: new Date().toISOString(),
+      data: {
+        concepts: [
+          {
+            id: `concept-${ts}`,
+            title: `${name} Core Hypothesis`,
+            type: 'Conjecture',
+            domain,
+            description: `Primary research premise for ${name}.`,
+            equationIds: [],
+            notebookIds: [nbId],
+            inlineNotes: '',
+            relationships: [],
+            attachments: [],
+            referenceIds: [],
+            reviewQuestions: [],
+            updatedAt: new Date().toISOString(),
+          },
+        ],
+        equations: [],
+        derivations: [],
+        conceptMaps: [
+          {
+            id: mapId,
+            title: `${name} Concept Map`,
+            description: 'Concept network for this project.',
+            nodes: [
+              {
+                id: `node-${ts}`,
+                conceptId: `concept-${ts}`,
+                label: `${name} Core Hypothesis`,
+                subtitle: domain,
+                x: 160,
+                y: 120,
+                category: 'Conjecture',
+              },
+            ],
+            edges: [],
+            updatedAt: new Date().toISOString(),
+          },
+        ],
+        researchMaps: [
+          {
+            id: rmapId,
+            title: `${name} Research Map`,
+            objective: `Define open research questions, literature milestones, and formalism for ${name}.`,
+            nodes: [
+              {
+                id: `rn-${ts}`,
+                title: 'RQ1: Core Problem Statement',
+                stage: 'Question',
+                status: 'Open',
+                notes: 'Outline key hypotheses and required proofs.',
+                x: 80,
+                y: 90,
+                linkedConceptId: `concept-${ts}`,
+              },
+            ],
+            edges: [],
+            updatedAt: new Date().toISOString(),
+          },
+        ],
+        typedNotebooks: [
+          {
+            id: nbId,
+            title: `${name} Notes`,
+            folder: domain,
+            linkedConceptIds: [`concept-${ts}`],
+            linkedEquationIds: [],
+            content: `# ${name}\n\n## 1. Research Framing\nDocument definitions, equations, and [[Key Concepts]] here.`,
+            updatedAt: new Date().toISOString(),
+          },
+        ],
+        handwrittenNotebooks: [
+          {
+            id: `hnb-${ts}`,
+            title: `${name} Sketchbook`,
+            paperPattern: rootStore.settings.defaultPaperPattern,
+            paperSize: rootStore.settings.defaultPaperSize,
+            pages: [{id: `hp-${ts}`, pageNumber: 1, strokes: []}],
+            linkedConceptIds: [],
+            updatedAt: new Date().toISOString(),
+          },
+        ],
+        pdfs: [],
+        references: [],
+      },
+      layout: {
+        tabs: [
+          {
+            id: `tab-rmap-${rmapId}`,
+            kind: 'research-map',
+            entityId: rmapId,
+            title: `${name} Research Map`,
+          },
+          {
+            id: `tab-nb-${nbId}`,
+            kind: 'typed-notebook',
+            entityId: nbId,
+            title: `${name} Notes`,
+          },
+        ],
+        activeTabId: `tab-rmap-${rmapId}`,
+        secondaryTabId: `tab-nb-${nbId}`,
+        splitMode: 'none',
+        activePane: 'primary',
+        activeNav: 'research-map',
+        inspectorTarget: {kind: 'concept', id: `concept-${ts}`},
+      },
+    };
+
+    commitRoot((prev) => ({
+      ...prev,
+      activeProjectId: newProj.id,
+      projects: [newProj, ...prev.projects],
+    }));
+  };
+
+  const handleRenameProject = (projectId: string, name: string) => {
+    commitRoot((prev) => ({
+      ...prev,
+      projects: prev.projects.map((p) =>
+        p.id === projectId ? {...p, name, updatedAt: new Date().toISOString()} : p
+      ),
+    }));
+  };
 
   const handleSelectNav = (nav: NavSection) => {
     setLayout((prev) => ({...prev, activeNav: nav}));
@@ -223,6 +468,8 @@ export default function App() {
       openEntityTab('settings', 'settings', 'Settings');
     } else if (nav === 'references') {
       openEntityTab('reference', 'all', 'Research References');
+    } else if (nav === 'research-map' && data.researchMaps[0]) {
+      openEntityTab('research-map', data.researchMaps[0].id, data.researchMaps[0].title);
     } else if (nav === 'concept-maps' && data.conceptMaps[0]) {
       openEntityTab('concept-map', data.conceptMaps[0].id, data.conceptMaps[0].title);
     } else if (nav === 'concepts' && data.concepts[0]) {
@@ -238,7 +485,11 @@ export default function App() {
     } else if (nav === 'derivations' && data.derivations[0]) {
       openEntityTab('derivation', data.derivations[0].id, data.derivations[0].title);
     } else if (nav === 'equations' && data.equations[0]) {
-      openEntityTab('equation', data.equations[0].id, `${data.equations[0].label} ${data.equations[0].title}`);
+      openEntityTab(
+        'equation',
+        data.equations[0].id,
+        `${data.equations[0].label} ${data.equations[0].title}`
+      );
     } else if (nav === 'pdf-library' && data.pdfs[0]) {
       openEntityTab('pdf', data.pdfs[0].id, data.pdfs[0].title);
     }
@@ -246,12 +497,37 @@ export default function App() {
 
   const handleCreateItem = (kind: NewItemKind) => {
     const ts = Date.now();
-    if (kind === 'concept') {
+    if (kind === 'research-map') {
+      const created: ResearchMap = {
+        id: `rmap-${ts}`,
+        title: `Research Roadmap ${data.researchMaps.length + 1}`,
+        objective: `Research roadmap for ${activeProject.name}.`,
+        nodes: [
+          {
+            id: `rnode-${ts}`,
+            title: 'RQ1: Primary Research Question',
+            stage: 'Question',
+            status: 'Open',
+            notes: 'Specify hypotheses, literature benchmarks, and gaps.',
+            x: 80,
+            y: 90,
+          },
+        ],
+        edges: [],
+        updatedAt: new Date().toISOString(),
+      };
+      updateActiveProjectData((prev) => ({
+        ...prev,
+        researchMaps: [created, ...prev.researchMaps],
+      }));
+      openEntityTab('research-map', created.id, created.title);
+      setLayout((prev) => ({...prev, activeNav: 'research-map'}));
+    } else if (kind === 'concept') {
       const created: Concept = {
         id: `concept-${ts}`,
         title: `Untitled Concept ${data.concepts.length + 1}`,
         type: 'Definition',
-        domain: 'Theoretical Physics',
+        domain: activeProject.domain,
         description: 'Define the core mathematical or physical concept here.',
         equationIds: [],
         notebookIds: [],
@@ -262,9 +538,13 @@ export default function App() {
         reviewQuestions: [],
         updatedAt: new Date().toISOString(),
       };
-      commitData((prev) => ({...prev, concepts: [created, ...prev.concepts]}));
+      updateActiveProjectData((prev) => ({...prev, concepts: [created, ...prev.concepts]}));
       openEntityTab('concept', created.id, created.title);
-      setLayout((prev) => ({...prev, activeNav: 'concepts', inspectorTarget: {kind: 'concept', id: created.id}}));
+      setLayout((prev) => ({
+        ...prev,
+        activeNav: 'concepts',
+        inspectorTarget: {kind: 'concept', id: created.id},
+      }));
     } else if (kind === 'concept-map') {
       const created: ConceptMap = {
         id: `map-${ts}`,
@@ -284,32 +564,40 @@ export default function App() {
         edges: [],
         updatedAt: new Date().toISOString(),
       };
-      commitData((prev) => ({...prev, conceptMaps: [created, ...prev.conceptMaps]}));
+      updateActiveProjectData((prev) => ({
+        ...prev,
+        conceptMaps: [created, ...prev.conceptMaps],
+      }));
       openEntityTab('concept-map', created.id, created.title);
       setLayout((prev) => ({...prev, activeNav: 'concept-maps'}));
     } else if (kind === 'typed-notebook') {
       const created: TypedNotebook = {
         id: `nb-${ts}`,
         title: `Notes ${data.typedNotebooks.length + 1}`,
-        folder: 'General',
-        content: '# New Mathematical Note\n\nWrite prose with inline math $E = \\hbar \\omega$ or display blocks:\n\n$$\\hat{H}\\psi_n = E_n\\psi_n$$',
+        folder: activeProject.domain,
+        content:
+          '# New Mathematical Note\n\nWrite prose with inline math $E = \\hbar \\omega$ or display blocks:\n\n$$\\hat{H}\\psi_n = E_n\\psi_n$$',
         linkedConceptIds: [],
         linkedEquationIds: [],
         updatedAt: new Date().toISOString(),
       };
-      commitData((prev) => ({...prev, typedNotebooks: [created, ...prev.typedNotebooks]}));
+      updateActiveProjectData((prev) => ({
+        ...prev,
+        typedNotebooks: [created, ...prev.typedNotebooks],
+      }));
       openEntityTab('typed-notebook', created.id, created.title);
       setLayout((prev) => ({...prev, activeNav: 'typed-notebooks'}));
     } else if (kind === 'handwritten-notebook') {
       const created: HandwrittenNotebook = {
         id: `hnb-${ts}`,
         title: `Sketchbook ${data.handwrittenNotebooks.length + 1}`,
-        paperPattern: data.settings.defaultPaperPattern,
+        paperPattern: rootStore.settings.defaultPaperPattern,
+        paperSize: rootStore.settings.defaultPaperSize,
         pages: [{id: `hp-${ts}`, pageNumber: 1, strokes: []}],
         linkedConceptIds: [],
         updatedAt: new Date().toISOString(),
       };
-      commitData((prev) => ({
+      updateActiveProjectData((prev) => ({
         ...prev,
         handwrittenNotebooks: [created, ...prev.handwrittenNotebooks],
       }));
@@ -320,7 +608,7 @@ export default function App() {
         id: `deriv-${ts}`,
         title: `Derivation ${data.derivations.length + 1}`,
         summary: 'Step-by-step formal derivation.',
-        domain: 'Mathematical Physics',
+        domain: activeProject.domain,
         conceptIds: [],
         referenceIds: [],
         steps: [
@@ -333,7 +621,10 @@ export default function App() {
         ],
         updatedAt: new Date().toISOString(),
       };
-      commitData((prev) => ({...prev, derivations: [created, ...prev.derivations]}));
+      updateActiveProjectData((prev) => ({
+        ...prev,
+        derivations: [created, ...prev.derivations],
+      }));
       openEntityTab('derivation', created.id, created.title);
       setLayout((prev) => ({...prev, activeNav: 'derivations'}));
     } else if (kind === 'equation') {
@@ -350,7 +641,7 @@ export default function App() {
         conceptIds: [],
         updatedAt: new Date().toISOString(),
       };
-      commitData((prev) => ({...prev, equations: [created, ...prev.equations]}));
+      updateActiveProjectData((prev) => ({...prev, equations: [created, ...prev.equations]}));
       openEntityTab('equation', created.id, `${created.label} ${created.title}`);
       setLayout((prev) => ({
         ...prev,
@@ -371,7 +662,10 @@ export default function App() {
         tags: ['research'],
         readStatus: 'Unread',
       };
-      commitData((prev) => ({...prev, references: [created, ...prev.references]}));
+      updateActiveProjectData((prev) => ({
+        ...prev,
+        references: [created, ...prev.references],
+      }));
       openEntityTab('reference', created.id, created.citeKey);
       setLayout((prev) => ({...prev, activeNav: 'references'}));
     }
@@ -397,7 +691,7 @@ export default function App() {
         uploadedDataUrl: String(reader.result),
         updatedAt: new Date().toISOString(),
       };
-      commitData((prev) => ({...prev, pdfs: [created, ...prev.pdfs]}));
+      updateActiveProjectData((prev) => ({...prev, pdfs: [created, ...prev.pdfs]}));
       openEntityTab('pdf', created.id, created.title);
       setLayout((prev) => ({
         ...prev,
@@ -408,9 +702,9 @@ export default function App() {
     reader.readAsDataURL(file);
   };
 
-  // Updaters (history-tracked)
+  // Updaters (history-tracked per active project)
   const updateConcept = (id: string, patch: Partial<Concept>) => {
-    commitData((prev) => ({
+    updateActiveProjectData((prev) => ({
       ...prev,
       concepts: prev.concepts.map((c) =>
         c.id === id ? {...c, ...patch, updatedAt: new Date().toISOString()} : c
@@ -427,7 +721,7 @@ export default function App() {
   };
 
   const updateEquation = (id: string, patch: Partial<Equation>) => {
-    commitData((prev) => ({
+    updateActiveProjectData((prev) => ({
       ...prev,
       equations: prev.equations.map((e) =>
         e.id === id ? {...e, ...patch, updatedAt: new Date().toISOString()} : e
@@ -436,7 +730,7 @@ export default function App() {
   };
 
   const updateDerivation = (id: string, patch: Partial<Derivation>) => {
-    commitData((prev) => ({
+    updateActiveProjectData((prev) => ({
       ...prev,
       derivations: prev.derivations.map((d) =>
         d.id === id ? {...d, ...patch, updatedAt: new Date().toISOString()} : d
@@ -453,7 +747,7 @@ export default function App() {
   };
 
   const updateMap = (id: string, patch: Partial<ConceptMap>) => {
-    commitData((prev) => ({
+    updateActiveProjectData((prev) => ({
       ...prev,
       conceptMaps: prev.conceptMaps.map((m) =>
         m.id === id ? {...m, ...patch, updatedAt: new Date().toISOString()} : m
@@ -461,8 +755,25 @@ export default function App() {
     }));
   };
 
+  const updateResearchMap = (id: string, patch: Partial<ResearchMap>) => {
+    updateActiveProjectData((prev) => ({
+      ...prev,
+      researchMaps: prev.researchMaps.map((rm) =>
+        rm.id === id ? {...rm, ...patch, updatedAt: new Date().toISOString()} : rm
+      ),
+    }));
+    if (patch.title) {
+      setLayout((prev) => ({
+        ...prev,
+        tabs: prev.tabs.map((t) =>
+          t.kind === 'research-map' && t.entityId === id ? {...t, title: patch.title!} : t
+        ),
+      }));
+    }
+  };
+
   const updateTypedNotebook = (id: string, patch: Partial<TypedNotebook>) => {
-    commitData((prev) => ({
+    updateActiveProjectData((prev) => ({
       ...prev,
       typedNotebooks: prev.typedNotebooks.map((n) =>
         n.id === id ? {...n, ...patch, updatedAt: new Date().toISOString()} : n
@@ -478,8 +789,59 @@ export default function App() {
     }
   };
 
+  const handleGenerateMapFromNotebook = (notebook: TypedNotebook) => {
+    const generated = generateConceptMapFromNotebook(notebook, data.concepts, data.equations);
+    updateActiveProjectData((prev) => ({
+      ...prev,
+      conceptMaps: [generated, ...prev.conceptMaps],
+    }));
+    openEntityTab('concept-map', generated.id, generated.title);
+    setLayout((prev) => ({...prev, activeNav: 'concept-maps'}));
+  };
+
+  const handleCreateConceptFromLabel = (label: string, notebookId: string) => {
+    const existing = data.concepts.find(
+      (c) => c.title.toLowerCase() === label.toLowerCase()
+    );
+    if (existing) {
+      const nb = data.typedNotebooks.find((n) => n.id === notebookId);
+      if (nb && !nb.linkedConceptIds.includes(existing.id)) {
+        updateTypedNotebook(notebookId, {
+          linkedConceptIds: [...nb.linkedConceptIds, existing.id],
+        });
+      }
+      return;
+    }
+
+    const ts = Date.now();
+    const created: Concept = {
+      id: `concept-${ts}`,
+      title: label,
+      type: 'Definition',
+      domain: activeProject.domain,
+      description: `Concept created from notebook label "${label}".`,
+      equationIds: [],
+      notebookIds: [notebookId],
+      inlineNotes: '',
+      relationships: [],
+      attachments: [],
+      referenceIds: [],
+      reviewQuestions: [],
+      updatedAt: new Date().toISOString(),
+    };
+    updateActiveProjectData((prev) => ({
+      ...prev,
+      concepts: [created, ...prev.concepts],
+      typedNotebooks: prev.typedNotebooks.map((n) =>
+        n.id === notebookId
+          ? {...n, linkedConceptIds: [...n.linkedConceptIds, created.id]}
+          : n
+      ),
+    }));
+  };
+
   const updateHandwrittenNotebook = (id: string, patch: Partial<HandwrittenNotebook>) => {
-    commitData((prev) => ({
+    updateActiveProjectData((prev) => ({
       ...prev,
       handwrittenNotebooks: prev.handwrittenNotebooks.map((h) =>
         h.id === id ? {...h, ...patch, updatedAt: new Date().toISOString()} : h
@@ -488,7 +850,7 @@ export default function App() {
   };
 
   const updatePdf = (id: string, patch: Partial<PdfDocument>) => {
-    commitData((prev) => ({
+    updateActiveProjectData((prev) => ({
       ...prev,
       pdfs: prev.pdfs.map((p) =>
         p.id === id ? {...p, ...patch, updatedAt: new Date().toISOString()} : p
@@ -497,23 +859,93 @@ export default function App() {
   };
 
   const updateReference = (id: string, patch: Partial<ResearchReference>) => {
-    commitData((prev) => ({
+    updateActiveProjectData((prev) => ({
       ...prev,
       references: prev.references.map((r) => (r.id === id ? {...r, ...patch} : r)),
     }));
   };
 
+  const addReferences = (refs: ResearchReference[]) => {
+    updateActiveProjectData((prev) => ({
+      ...prev,
+      references: [...refs, ...prev.references],
+    }));
+  };
+
   const updateSettings = (patch: Partial<WorkspaceSettings>) => {
-    commitData((prev) => ({
+    commitRoot((prev) => ({
       ...prev,
       settings: {...prev.settings, ...patch},
     }));
   };
 
+  const updateGitHubSync = (patch: Partial<GitHubSyncConfig>) => {
+    setHistory((prev) => ({
+      ...prev,
+      present: {
+        ...prev.present,
+        githubSync: {...prev.present.githubSync, ...patch},
+      },
+    }));
+  };
+
+  const updateZoteroConfig = (patch: Partial<ZoteroConfig>) => {
+    setHistory((prev) => ({
+      ...prev,
+      present: {
+        ...prev.present,
+        zotero: {...prev.present.zotero, ...patch},
+      },
+    }));
+  };
+
+  const handleSelectThemeVariant = (variant: ThemeVariantId) => {
+    updateSettings({
+      themeVariant: variant,
+      theme: isNightTheme(variant) ? 'dark' : 'light',
+    });
+  };
+
+  const handleSaveToDrive = async () => {
+    const cleanStore: RootWorkspaceStore = {
+      ...rootStore,
+      githubSync: {...rootStore.githubSync, token: ''},
+      zotero: {...rootStore.zotero, apiKey: ''},
+    };
+    const fileName = `learningcompass-workspace-${new Date().toISOString().slice(0, 10)}.json`;
+    await saveJsonToLocalDrive(JSON.stringify(cleanStore, null, 2), fileName);
+  };
+
+  const handleImportStore = (imported: RootWorkspaceStore | WorkspaceData) => {
+    if ('projects' in imported && Array.isArray(imported.projects)) {
+      const normalized = normalizeStore({
+        ...imported,
+        githubSync: {
+          ...SEED_ROOT_STORE.githubSync,
+          ...imported.githubSync,
+          token: rootStore.githubSync.token || imported.githubSync?.token || '',
+        },
+        zotero: {
+          ...SEED_ROOT_STORE.zotero,
+          ...imported.zotero,
+          apiKey: rootStore.zotero.apiKey || imported.zotero?.apiKey || '',
+        },
+      });
+      setHistory(createHistory(normalized));
+    } else if ('concepts' in imported && Array.isArray(imported.concepts)) {
+      const {settings, ...projData} = imported;
+      updateActiveProjectData(() => ({
+        ...projData,
+        researchMaps: projData.researchMaps ?? [],
+      }));
+      if (settings) updateSettings(settings);
+    }
+  };
+
   const renderTabContent = (tab: WorkspaceTab | undefined) => {
     if (!tab) {
       return (
-        <div className="flex h-full items-center justify-center bg-white p-8 text-center dark:bg-[#0b0e14]">
+        <div className="flex h-full items-center justify-center bg-theme-surface p-8 text-center">
           <div className="max-w-sm space-y-2">
             <h2 className="font-display text-sm font-semibold text-slate-800 dark:text-slate-200">
               No open workspace tab
@@ -527,6 +959,19 @@ export default function App() {
     }
 
     switch (tab.kind) {
+      case 'research-map': {
+        const rm = data.researchMaps.find((r) => r.id === tab.entityId) ?? data.researchMaps[0];
+        return rm ? (
+          <ResearchMapView
+            researchMap={rm}
+            projectName={activeProject.name}
+            data={data}
+            onUpdateResearchMap={updateResearchMap}
+            onSelectInspector={(t) => setLayout((p) => ({...p, inspectorTarget: t}))}
+            onOpenTab={openEntityTab}
+          />
+        ) : null;
+      }
       case 'concept-map': {
         const map = data.conceptMaps.find((m) => m.id === tab.entityId);
         return map ? (
@@ -536,6 +981,7 @@ export default function App() {
             onUpdateMap={updateMap}
             onSelectInspector={(t) => setLayout((p) => ({...p, inspectorTarget: t}))}
             onOpenTab={openEntityTab}
+            onGenerateMapFromNotebook={handleGenerateMapFromNotebook}
           />
         ) : null;
       }
@@ -591,6 +1037,8 @@ export default function App() {
             data={data}
             onUpdateNotebook={updateTypedNotebook}
             onSelectInspector={(t) => setLayout((p) => ({...p, inspectorTarget: t}))}
+            onGenerateMapFromNotebook={handleGenerateMapFromNotebook}
+            onCreateConceptFromLabel={handleCreateConceptFromLabel}
           />
         ) : null;
       }
@@ -599,7 +1047,7 @@ export default function App() {
         return hnb ? (
           <HandwrittenNotebookView
             notebook={hnb}
-            theme={data.settings.theme}
+            theme={rootStore.settings.theme}
             onUpdateNotebook={updateHandwrittenNotebook}
           />
         ) : null;
@@ -618,8 +1066,11 @@ export default function App() {
         return (
           <ReferencesView
             data={data}
+            zotero={rootStore.zotero}
             selectedReferenceId={tab.entityId !== 'all' ? tab.entityId : undefined}
             onUpdateReference={updateReference}
+            onAddReferences={addReferences}
+            onUpdateZoteroConfig={updateZoteroConfig}
             onOpenTab={openEntityTab}
           />
         );
@@ -635,15 +1086,16 @@ export default function App() {
         return (
           <SettingsView
             data={data}
+            rootStore={rootStore}
             onUpdateSettings={updateSettings}
-            onImportWorkspace={(imported) => {
-              setHistory(createHistory(imported));
-            }}
+            onUpdateGitHubSync={updateGitHubSync}
+            onUpdateZoteroConfig={updateZoteroConfig}
+            onImportStore={handleImportStore}
             onResetWorkspace={() => {
-              localStorage.removeItem(STORAGE_KEY_DATA);
-              localStorage.removeItem(STORAGE_KEY_LAYOUT);
-              setHistory(createHistory(SEED_WORKSPACE_DATA));
-              setLayout(SEED_LAYOUT);
+              localStorage.removeItem(STORAGE_KEY_ROOT);
+              localStorage.removeItem(LEGACY_STORAGE_DATA);
+              localStorage.removeItem(LEGACY_STORAGE_LAYOUT);
+              setHistory(createHistory(SEED_ROOT_STORE));
             }}
           />
         );
@@ -660,14 +1112,16 @@ export default function App() {
     layout.activePane === 'secondary' && secondaryTab ? secondaryTab : primaryTab;
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#fafbfd] text-slate-900 dark:bg-[#0b0e14] dark:text-slate-100">
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-theme-canvas text-slate-900 dark:text-slate-100">
       <TopToolbar
-        theme={data.settings.theme}
+        theme={rootStore.settings.theme}
+        themeVariant={rootStore.settings.themeVariant}
         sidebarOpen={sidebarOpen}
         inspectorOpen={inspectorOpen}
         canUndo={history.past.length > 0}
         canRedo={history.future.length > 0}
         saveStatus={saveStatus}
+        githubRepo={rootStore.githubSync.repo}
         onToggleSidebar={() => setSidebarOpen((s) => !s)}
         onToggleInspector={() => setInspectorOpen((i) => !i)}
         onOpenSearch={() => setSearchOpen(true)}
@@ -676,9 +1130,8 @@ export default function App() {
         onUploadPdfFile={handleUploadPdfFile}
         onUndo={handleUndo}
         onRedo={handleRedo}
-        onToggleTheme={() =>
-          updateSettings({theme: data.settings.theme === 'dark' ? 'light' : 'dark'})
-        }
+        onSelectThemeVariant={handleSelectThemeVariant}
+        onSaveToDrive={handleSaveToDrive}
         onOpenSettings={() => openEntityTab('settings', 'settings', 'Settings')}
       />
 
@@ -686,12 +1139,18 @@ export default function App() {
         {sidebarOpen && (
           <LeftSidebar
             data={data}
+            projects={rootStore.projects}
+            activeProjectId={activeProject.id}
             activeNav={layout.activeNav}
             activeEntityId={activeTabForSidebar?.entityId ?? ''}
+            onSelectProject={handleSelectProject}
+            onCreateProject={handleCreateProject}
+            onRenameProject={handleRenameProject}
             onSelectNav={handleSelectNav}
             onOpenEntityTab={openEntityTab}
             onCreateInSection={(nav) => {
-              if (nav === 'concept-maps') handleCreateItem('concept-map');
+              if (nav === 'research-map') handleCreateItem('research-map');
+              else if (nav === 'concept-maps') handleCreateItem('concept-map');
               else if (nav === 'concepts') handleCreateItem('concept');
               else if (nav === 'typed-notebooks') handleCreateItem('typed-notebook');
               else if (nav === 'handwritten-notebooks') handleCreateItem('handwritten-notebook');
@@ -786,7 +1245,7 @@ export default function App() {
                     : ''
                 }`}
               >
-                <div className="flex h-8 shrink-0 items-center justify-between border-b border-slate-200 bg-slate-50/70 px-3 text-[11px] dark:border-slate-800 dark:bg-[#0c1018]">
+                <div className="flex h-8 shrink-0 items-center justify-between border-b border-slate-200 bg-theme-sidebar px-3 text-[11px] dark:border-slate-800">
                   <span className="font-medium text-slate-500">Split Pane</span>
                   <select
                     aria-label="Secondary pane document"
@@ -849,11 +1308,13 @@ export default function App() {
 
       <CommandPaletteModal
         open={commandOpen}
-        theme={data.settings.theme}
+        theme={rootStore.settings.theme}
         splitMode={layout.splitMode}
         onClose={() => setCommandOpen(false)}
         onToggleTheme={() =>
-          updateSettings({theme: data.settings.theme === 'dark' ? 'light' : 'dark'})
+          handleSelectThemeVariant(
+            rootStore.settings.theme === 'dark' ? 'day-clinical' : 'night-obsidian'
+          )
         }
         onToggleSplit={() =>
           setLayout((prev) =>

@@ -1,6 +1,23 @@
 import React, {useRef, useState} from 'react';
-import {Link2, Minus, Plus, RotateCcw, Sigma, Sparkles} from 'lucide-react';
-import type {ConceptMap, ConceptMapNode, InspectorTarget, WorkspaceData, WorkspaceTabKind} from '../../types/workspace';
+import {
+  Edit3,
+  LayoutGrid,
+  Link2,
+  Minus,
+  Plus,
+  RotateCcw,
+  Sigma,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
+import type {
+  ConceptMap,
+  ConceptMapNode,
+  InspectorTarget,
+  TypedNotebook,
+  WorkspaceData,
+  WorkspaceTabKind,
+} from '../../types/workspace';
 
 interface ConceptMapViewProps {
   map: ConceptMap;
@@ -8,6 +25,7 @@ interface ConceptMapViewProps {
   onUpdateMap: (id: string, patch: Partial<ConceptMap>) => void;
   onSelectInspector: (target: InspectorTarget) => void;
   onOpenTab: (kind: WorkspaceTabKind, entityId: string, title: string) => void;
+  onGenerateMapFromNotebook?: (notebook: TypedNotebook) => void;
 }
 
 export const ConceptMapView: React.FC<ConceptMapViewProps> = ({
@@ -16,6 +34,7 @@ export const ConceptMapView: React.FC<ConceptMapViewProps> = ({
   onUpdateMap,
   onSelectInspector,
   onOpenTab,
+  onGenerateMapFromNotebook,
 }) => {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(map.nodes[0]?.id ?? null);
   const [zoom, setZoom] = useState(1);
@@ -23,6 +42,8 @@ export const ConceptMapView: React.FC<ConceptMapViewProps> = ({
   const [edgeLabel, setEdgeLabel] = useState('relates to');
   const [newNodeLabel, setNewNodeLabel] = useState('');
   const [addingNode, setAddingNode] = useState(false);
+  const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
+  const [editLabelDraft, setEditLabelDraft] = useState('');
 
   const dragRef = useRef<{
     nodeId: string;
@@ -33,6 +54,7 @@ export const ConceptMapView: React.FC<ConceptMapViewProps> = ({
   } | null>(null);
 
   const handleNodePointerDown = (e: React.PointerEvent, node: ConceptMapNode) => {
+    if (editingNodeId === node.id) return;
     if (connectFromId) {
       e.stopPropagation();
       if (connectFromId !== node.id) {
@@ -88,22 +110,36 @@ export const ConceptMapView: React.FC<ConceptMapViewProps> = ({
     dragRef.current = null;
   };
 
+  const handleAutoLayout = () => {
+    const cols = Math.max(2, Math.ceil(Math.sqrt(map.nodes.length)));
+    const nextNodes = map.nodes.map((n, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      return {
+        ...n,
+        x: 50 + col * 250,
+        y: 50 + row * 170,
+      };
+    });
+    onUpdateMap(map.id, {nodes: nextNodes});
+  };
+
   const selectedNode = map.nodes.find((n) => n.id === selectedNodeId);
 
   return (
-    <div className="flex h-full flex-col bg-slate-50/50 dark:bg-[#090d14]">
+    <div className="flex h-full flex-col bg-theme-canvas">
       {/* Canvas Sub-Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-[#0e121a]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-theme-surface px-4 py-2 dark:border-slate-800">
         <div className="min-w-0">
           <h2 className="font-display truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
             {map.title}
           </h2>
           <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-            {map.nodes.length} nodes · {map.edges.length} edges · Drag nodes to arrange, click to inspect
+            {map.nodes.length} nodes · {map.edges.length} edges · Drag nodes or double-click to edit label
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {addingNode ? (
             <form
               className="flex items-center gap-1.5"
@@ -154,12 +190,41 @@ export const ConceptMapView: React.FC<ConceptMapViewProps> = ({
             <button
               type="button"
               onClick={() => setAddingNode(true)}
-              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Add node</span>
             </button>
           )}
+
+          {onGenerateMapFromNotebook && data.typedNotebooks.length > 0 && (
+            <select
+              aria-label="Generate map from notebook"
+              value=""
+              onChange={(e) => {
+                const nb = data.typedNotebooks.find((n) => n.id === e.target.value);
+                if (nb) onGenerateMapFromNotebook(nb);
+              }}
+              className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              <option value="">Auto-diagram from note...</option>
+              {data.typedNotebooks.map((nb) => (
+                <option key={nb.id} value={nb.id}>
+                  {nb.title}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <button
+            type="button"
+            onClick={handleAutoLayout}
+            title="Auto-arrange nodes into a clean grid"
+            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          >
+            <LayoutGrid className="h-3.5 w-3.5" />
+            <span>Auto-layout</span>
+          </button>
 
           {selectedNode && (
             <button
@@ -167,14 +232,14 @@ export const ConceptMapView: React.FC<ConceptMapViewProps> = ({
               onClick={() =>
                 setConnectFromId(connectFromId === selectedNode.id ? null : selectedNode.id)
               }
-              className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                 connectFromId
                   ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
               }`}
             >
               <Link2 className="h-3.5 w-3.5" />
-              <span>{connectFromId ? 'Click target node...' : 'Connect'}</span>
+              <span>{connectFromId ? 'Click target...' : 'Connect'}</span>
             </button>
           )}
 
@@ -232,14 +297,14 @@ export const ConceptMapView: React.FC<ConceptMapViewProps> = ({
         }}
       >
         <div
-          className="relative min-h-[620px] min-w-[920px] origin-top-left transition-transform duration-150"
+          className="relative min-h-[680px] min-w-[1040px] origin-top-left transition-transform duration-150"
           style={{transform: `scale(${zoom})`}}
         >
           {/* SVG Edges Layer */}
           <svg
             className="pointer-events-none absolute inset-0 h-full w-full"
-            width="940"
-            height="640"
+            width="1060"
+            height="680"
           >
             <defs>
               <marker
@@ -302,14 +367,21 @@ export const ConceptMapView: React.FC<ConceptMapViewProps> = ({
           {map.nodes.map((node) => {
             const isSelected = selectedNodeId === node.id;
             const isSource = connectFromId === node.id;
+            const isEditing = editingNodeId === node.id;
+
             return (
               <div
                 key={node.id}
                 onPointerDown={(e) => handleNodePointerDown(e, node)}
                 onPointerMove={handleNodePointerMove}
                 onPointerUp={handleNodePointerUp}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  setEditingNodeId(node.id);
+                  setEditLabelDraft(node.label);
+                }}
                 style={{left: node.x, top: node.y, width: 208}}
-                className={`absolute select-none rounded-lg border bg-white p-3 transition-shadow cursor-grab active:cursor-grabbing dark:bg-[#121826] ${
+                className={`absolute select-none rounded-lg border bg-theme-surface p-3 transition-shadow cursor-grab active:cursor-grabbing dark:bg-[#121826] ${
                   isSelected
                     ? 'border-blue-600 ring-2 ring-blue-600/20 shadow-sm dark:border-blue-500 dark:ring-blue-500/25'
                     : isSource
@@ -318,37 +390,103 @@ export const ConceptMapView: React.FC<ConceptMapViewProps> = ({
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedNodeId(node.id);
-                      if (node.conceptId) {
-                        onSelectInspector({kind: 'concept', id: node.conceptId});
-                      }
-                    }}
-                    className="min-w-0 flex-1 text-left"
-                  >
-                    <div className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
-                      {node.category}
-                    </div>
-                    <div className="font-display mt-0.5 truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
-                      {node.label}
-                    </div>
-                  </button>
-                  {node.conceptId && (
+                  {isEditing ? (
+                    <form
+                      className="flex flex-1 gap-1"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (editLabelDraft.trim()) {
+                          onUpdateMap(map.id, {
+                            nodes: map.nodes.map((n) =>
+                              n.id === node.id ? {...n, label: editLabelDraft.trim()} : n
+                            ),
+                          });
+                        }
+                        setEditingNodeId(null);
+                      }}
+                    >
+                      <input
+                        type="text"
+                        autoFocus
+                        value={editLabelDraft}
+                        onChange={(e) => setEditLabelDraft(e.target.value)}
+                        onBlur={() => {
+                          if (editLabelDraft.trim()) {
+                            onUpdateMap(map.id, {
+                              nodes: map.nodes.map((n) =>
+                                n.id === node.id ? {...n, label: editLabelDraft.trim()} : n
+                              ),
+                            });
+                          }
+                          setEditingNodeId(null);
+                        }}
+                        className="w-full rounded border border-blue-500 bg-white px-1.5 py-0.5 text-xs font-semibold dark:bg-slate-900"
+                      />
+                    </form>
+                  ) : (
                     <button
                       type="button"
-                      aria-label={`Open concept ${node.label}`}
                       onClick={(e) => {
                         e.stopPropagation();
-                        onOpenTab('concept', node.conceptId!, node.label);
+                        setSelectedNodeId(node.id);
+                        if (node.conceptId) {
+                          onSelectInspector({kind: 'concept', id: node.conceptId});
+                        }
                       }}
-                      className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-blue-600 dark:hover:bg-slate-800 dark:hover:text-blue-400"
+                      className="min-w-0 flex-1 text-left"
                     >
-                      <Sparkles className="h-3 w-3" />
+                      <div className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                        {node.category}
+                      </div>
+                      <div className="font-display mt-0.5 truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+                        {node.label}
+                      </div>
                     </button>
                   )}
+
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <button
+                      type="button"
+                      aria-label={`Rename ${node.label}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditingNodeId(node.id);
+                        setEditLabelDraft(node.label);
+                      }}
+                      className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+                    >
+                      <Edit3 className="h-3 w-3" />
+                    </button>
+                    {node.conceptId && (
+                      <button
+                        type="button"
+                        aria-label={`Open concept ${node.label}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenTab('concept', node.conceptId!, node.label);
+                        }}
+                        className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-blue-600 dark:hover:bg-slate-800 dark:hover:text-blue-400"
+                      >
+                        <Sparkles className="h-3 w-3" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={`Delete ${node.label}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onUpdateMap(map.id, {
+                          nodes: map.nodes.filter((n) => n.id !== node.id),
+                          edges: map.edges.filter(
+                            (ed) => ed.fromNodeId !== node.id && ed.toNodeId !== node.id
+                          ),
+                        });
+                      }}
+                      className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-rose-600 dark:hover:bg-slate-800"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="mt-1 flex items-center justify-between gap-2">

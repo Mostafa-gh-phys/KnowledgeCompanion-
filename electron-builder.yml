@@ -1,6 +1,6 @@
-appId: com.axiomlab.desktop
-productName: AxiomLab
-copyright: Copyright © 2026 AxiomLab
+appId: com.learningcompass.desktop
+productName: LearningCompass
+copyright: Copyright © 2026 LearningCompass
 directories:
   output: release
   buildResources: build

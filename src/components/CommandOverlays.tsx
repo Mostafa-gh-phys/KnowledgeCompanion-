@@ -2,6 +2,7 @@ import React, {useEffect, useMemo, useState} from 'react';
 import {
   Command,
   Columns2,
+  Compass,
   FileText,
   GitBranch,
   GraduationCap,
@@ -45,6 +46,8 @@ export const GlobalSearchModal: React.FC<SearchModalProps> = ({
 
   const iconForKind = (kind: WorkspaceTabKind) => {
     switch (kind) {
+      case 'research-map':
+        return <Compass className="h-3.5 w-3.5" />;
       case 'concept-map':
         return <Network className="h-3.5 w-3.5" />;
       case 'concept':
@@ -158,7 +161,7 @@ interface CommandPaletteModalProps {
   onToggleTheme: () => void;
   onToggleSplit: () => void;
   onOpenSingleton: (kind: 'knowledge-graph' | 'review' | 'settings', title: string) => void;
-  onCreateNew: (kind: 'concept' | 'derivation' | 'equation' | 'typed-notebook') => void;
+  onCreateNew: (kind: 'research-map' | 'concept' | 'derivation' | 'equation' | 'typed-notebook') => void;
 }
 
 export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
@@ -214,6 +217,13 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       category: 'System',
       icon: <Settings className="h-3.5 w-3.5" />,
       run: () => onOpenSingleton('settings', 'Settings'),
+    },
+    {
+      id: 'cmd-new-rmap',
+      label: 'New Research Map',
+      category: 'Create',
+      icon: <Compass className="h-3.5 w-3.5" />,
+      run: () => onCreateNew('research-map'),
     },
     {
       id: 'cmd-new-concept',
