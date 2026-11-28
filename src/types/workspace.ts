@@ -88,6 +88,7 @@ export interface Concept {
   attachments: AttachmentItem[];
   referenceIds: string[];
   reviewQuestions: ReviewQuestion[];
+  labels?: string[];
   updatedAt: string;
 }
 
@@ -204,6 +205,7 @@ export interface TypedNotebook {
   content: string;
   linkedConceptIds: string[];
   linkedEquationIds: string[];
+  tags?: string[];
   autoDetectConcepts?: boolean;
   updatedAt: string;
 }

@@ -63,6 +63,7 @@
   html.dark,
   html.dark body,
   html.dark #root {
+    color-scheme: dark;
     background-color: var(--app-canvas);
     color: #f1f5f9;
   }

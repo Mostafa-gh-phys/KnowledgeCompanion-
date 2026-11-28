@@ -12,6 +12,7 @@ export const SEED_WORKSPACE_DATA: WorkspaceData = {
       title: 'Quantum Chaos',
       type: 'Phenomenon',
       domain: 'Semiclassical Physics',
+      labels: ['semiclassical', 'spectral-statistics', 'core-topic'],
       description:
         'Study of quantized dynamical systems whose classical counterparts exhibit deterministic chaos, exponential sensitivity to initial conditions, and mixing phase-space trajectories.',
       equationIds: ['eq-gutzwiller-trace', 'eq-weyl-law'],
@@ -79,6 +80,7 @@ export const SEED_WORKSPACE_DATA: WorkspaceData = {
       title: 'Gutzwiller Trace Formula',
       type: 'Theorem',
       domain: 'Semiclassical Analysis',
+      labels: ['periodic-orbits', 'trace-formula'],
       description:
         'Asymptotic semiclassical identity relating the oscillatory part of the quantum density of states to a coherent sum over all unstable isolated periodic orbits of the corresponding classical Hamiltonian.',
       equationIds: ['eq-gutzwiller-trace', 'eq-van-vleck'],
@@ -129,6 +131,7 @@ export const SEED_WORKSPACE_DATA: WorkspaceData = {
       title: 'Semiclassical Propagator',
       type: 'Operator',
       domain: 'Path Integrals',
+      labels: ['van-vleck', 'path-integral'],
       description:
         'Van Vleck–Pauli–Morette asymptotic approximation of the Feynman path integral kernel K(q_b, q_a; t) in the limit ħ → 0 as a sum over classical trajectories connecting q_a to q_b.',
       equationIds: ['eq-van-vleck'],
@@ -164,6 +167,7 @@ export const SEED_WORKSPACE_DATA: WorkspaceData = {
       title: 'Bohigas–Giannoni–Schmit Conjecture',
       type: 'Conjecture',
       domain: 'Random Matrix Theory',
+      labels: ['GOE', 'level-repulsion'],
       description:
         'States that the universal short-range spectral fluctuations of time-reversal invariant quantum systems with chaotic classical limits follow the Gaussian Orthogonal Ensemble (GOE) of random matrices.',
       equationIds: ['eq-wigner-surmise'],
@@ -199,6 +203,7 @@ export const SEED_WORKSPACE_DATA: WorkspaceData = {
       title: 'Berry–Tabor Conjecture',
       type: 'Conjecture',
       domain: 'Integrable Systems',
+      labels: ['poisson', 'integrable'],
       description:
         'Generic classically integrable quantum systems exhibit uncorrelated, Poisson-distributed energy level spacings P(s) = e^{-s} after spectral unfolding.',
       equationIds: ['eq-weyl-law'],
@@ -215,6 +220,7 @@ export const SEED_WORKSPACE_DATA: WorkspaceData = {
       title: 'Maslov Index',
       type: 'Definition',
       domain: 'Symplectic Geometry',
+      labels: ['caustics', 'topology'],
       description:
         'Integer topological invariant counting the number of conjugate points (caustics) encountered along a classical periodic orbit or Lagrangian manifold, shifting semiclassical phase by -πμ/2.',
       equationIds: ['eq-gutzwiller-trace'],
@@ -548,6 +554,7 @@ export const SEED_WORKSPACE_DATA: WorkspaceData = {
       id: 'nb-math-notes',
       title: 'Mathematical Notes',
       folder: 'Semiclassical Analysis',
+      tags: ['spectral-form-factor', 'study-notes'],
       linkedConceptIds: ['concept-quantum-chaos', 'concept-gutzwiller-formula', 'concept-bgs'],
       linkedEquationIds: ['eq-gutzwiller-trace', 'eq-wigner-surmise'],
       content: `# Spectral Fluctuations & Periodic Orbit Action Sums
@@ -576,6 +583,7 @@ This yields the linear ramp $K(\\tau) \\approx 2\\tau$ (with time-reversal symme
       id: 'nb-ergodic-foundations',
       title: 'Ergodic Theory & Lyapunov Exponents',
       folder: 'Classical Foundations',
+      tags: ['lyapunov', 'hyperbolicity'],
       linkedConceptIds: ['concept-quantum-chaos'],
       linkedEquationIds: ['eq-weyl-law'],
       content: `# Classical Chaos Preliminaries
@@ -907,6 +915,7 @@ export const SEED_PROJECT_TOPOLOGICAL: ProjectRecord = {
         title: 'Berry Phase',
         type: 'Phenomenon',
         domain: 'Geometric Quantum Mechanics',
+        labels: ['adiabatic', 'holonomy'],
         description:
           'Gauge-invariant geometric phase acquired by an eigenstate transported adiabatically around a closed loop in parameter space.',
         equationIds: ['eq-berry-curvature'],
@@ -940,6 +949,7 @@ export const SEED_PROJECT_TOPOLOGICAL: ProjectRecord = {
         title: 'Chern Number',
         type: 'Definition',
         domain: 'Band Topology',
+        labels: ['topological-invariant', 'hall-conductance'],
         description:
           'First Chern class integer topological invariant obtained by integrating the Berry curvature over a closed 2D Brillouin zone torus.',
         equationIds: ['eq-berry-curvature'],
@@ -1055,6 +1065,7 @@ export const SEED_PROJECT_TOPOLOGICAL: ProjectRecord = {
         id: 'nb-chern-notes',
         title: 'Bloch Bundle Notes',
         folder: 'Band Topology',
+        tags: ['berry-curvature', 'bloch-bands'],
         linkedConceptIds: ['concept-berry-phase', 'concept-chern-number'],
         linkedEquationIds: ['eq-berry-curvature'],
         content: `# Bloch Bundle & Berry Curvature\n\nOver a 2D Brillouin zone torus $T^2$, the **Berry Phase** curvature integrates to an integer **Chern Number**:\n\n$$C_n = \\frac{1}{2\\pi}\\int_{\\mathrm{BZ}} d^2 k\\; \\Omega_n(\\mathbf{k})$$`,

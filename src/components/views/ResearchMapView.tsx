@@ -17,6 +17,7 @@ import type {
   WorkspaceData,
   WorkspaceTabKind,
 } from '../../types/workspace';
+import {EntitySwitcher} from '../EntitySwitcher';
 
 interface ResearchMapViewProps {
   researchMap: ResearchMap;
@@ -25,6 +26,7 @@ interface ResearchMapViewProps {
   onUpdateResearchMap: (id: string, patch: Partial<ResearchMap>) => void;
   onSelectInspector: (target: InspectorTarget) => void;
   onOpenTab: (kind: WorkspaceTabKind, entityId: string, title: string) => void;
+  onCreateResearchMap?: () => void;
 }
 
 const STAGES: ResearchStage[] = [
@@ -61,6 +63,7 @@ export const ResearchMapView: React.FC<ResearchMapViewProps> = ({
   onUpdateResearchMap,
   onSelectInspector,
   onOpenTab,
+  onCreateResearchMap,
 }) => {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(
     researchMap.nodes[0]?.id ?? null
@@ -151,18 +154,29 @@ export const ResearchMapView: React.FC<ResearchMapViewProps> = ({
     <div className="flex h-full flex-col bg-theme-canvas">
       {/* Header Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-theme-surface px-4 py-2.5 dark:border-slate-800">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <EntitySwitcher
+              entityLabel="Roadmap"
+              items={data.researchMaps.map((rm) => ({id: rm.id, label: rm.title}))}
+              activeId={researchMap.id}
+              onSelect={(id) => {
+                const chosen = data.researchMaps.find((rm) => rm.id === id);
+                if (chosen) onOpenTab('research-map', chosen.id, chosen.title);
+              }}
+              onCreateNew={onCreateResearchMap}
+              newButtonLabel="New Map"
+            />
             <Compass className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
             <input
               type="text"
               aria-label="Research map title"
               value={researchMap.title}
               onChange={(e) => onUpdateResearchMap(researchMap.id, {title: e.target.value})}
-              className="font-display min-w-0 flex-1 bg-transparent text-sm font-semibold text-slate-900 focus:outline-none dark:text-slate-100"
+              className="font-display min-w-[160px] flex-1 bg-transparent text-sm font-semibold text-slate-900 focus:outline-none dark:text-slate-100"
             />
           </div>
-          <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
             {projectName} · {researchMap.nodes.length} nodes ·{' '}
             {researchMap.nodes.filter((n) => n.status === 'Verified').length} verified ·{' '}
             {researchMap.nodes.filter((n) => n.stage === 'Gap' || n.status === 'Blocked').length} open gaps
@@ -197,7 +211,7 @@ export const ResearchMapView: React.FC<ResearchMapViewProps> = ({
                 aria-label="New research node stage"
                 value={newStage}
                 onChange={(e) => setNewStage(e.target.value as ResearchStage)}
-                className="rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                className="rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               >
                 {STAGES.map((st) => (
                   <option key={st} value={st}>
@@ -211,7 +225,7 @@ export const ResearchMapView: React.FC<ResearchMapViewProps> = ({
                 placeholder="Milestone, question, or gap..."
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
-                className="w-48 rounded border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                className="w-48 rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
               <button
                 type="submit"
@@ -261,7 +275,7 @@ export const ResearchMapView: React.FC<ResearchMapViewProps> = ({
               aria-label="Dependency label"
               value={edgeLabel}
               onChange={(e) => setEdgeLabel(e.target.value)}
-              className="w-24 rounded border border-blue-300 bg-white px-2 py-1 text-xs dark:border-blue-700 dark:bg-slate-900"
+              className="w-24 rounded border border-blue-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-blue-700 dark:bg-slate-900 dark:text-slate-100"
             />
           )}
 
@@ -471,7 +485,7 @@ export const ResearchMapView: React.FC<ResearchMapViewProps> = ({
                 type="text"
                 value={selectedNode.title}
                 onChange={(e) => updateNode(selectedNode.id, {title: e.target.value})}
-                className="mt-1 w-full rounded border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                className="mt-1 w-full rounded border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
             </div>
 
@@ -483,7 +497,7 @@ export const ResearchMapView: React.FC<ResearchMapViewProps> = ({
                   onChange={(e) =>
                     updateNode(selectedNode.id, {stage: e.target.value as ResearchStage})
                   }
-                  className="mt-1 w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                  className="mt-1 w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 >
                   {STAGES.map((st) => (
                     <option key={st} value={st}>
@@ -499,7 +513,7 @@ export const ResearchMapView: React.FC<ResearchMapViewProps> = ({
                   onChange={(e) =>
                     updateNode(selectedNode.id, {status: e.target.value as ResearchNodeStatus})
                   }
-                  className="mt-1 w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                  className="mt-1 w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 >
                   {STATUSES.map((st) => (
                     <option key={st} value={st}>
@@ -516,7 +530,7 @@ export const ResearchMapView: React.FC<ResearchMapViewProps> = ({
                 rows={4}
                 value={selectedNode.notes}
                 onChange={(e) => updateNode(selectedNode.id, {notes: e.target.value})}
-                className="mt-1 w-full rounded border border-slate-200 bg-white px-2.5 py-1.5 text-xs leading-relaxed dark:border-slate-700 dark:bg-slate-900"
+                className="mt-1 w-full rounded border border-slate-200 bg-white px-2.5 py-1.5 text-xs leading-relaxed text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
             </div>
 
@@ -529,7 +543,7 @@ export const ResearchMapView: React.FC<ResearchMapViewProps> = ({
                 onChange={(e) =>
                   updateNode(selectedNode.id, {linkedConceptId: e.target.value || undefined})
                 }
-                className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               >
                 <option value="">No linked concept</option>
                 {data.concepts.map((c) => (
@@ -545,7 +559,7 @@ export const ResearchMapView: React.FC<ResearchMapViewProps> = ({
                 onChange={(e) =>
                   updateNode(selectedNode.id, {linkedPdfId: e.target.value || undefined})
                 }
-                className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               >
                 <option value="">No linked PDF</option>
                 {data.pdfs.map((p) => (
@@ -561,7 +575,7 @@ export const ResearchMapView: React.FC<ResearchMapViewProps> = ({
                 onChange={(e) =>
                   updateNode(selectedNode.id, {linkedDerivationId: e.target.value || undefined})
                 }
-                className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               >
                 <option value="">No linked derivation</option>
                 {data.derivations.map((d) => (

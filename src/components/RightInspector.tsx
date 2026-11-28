@@ -25,6 +25,7 @@ import type {
   WorkspaceTabKind,
 } from '../types/workspace';
 import {KatexMath} from './MathRenderer';
+import {LabelChipsEditor} from './LabelChipsEditor';
 
 interface RightInspectorProps {
   data: WorkspaceData;
@@ -119,7 +120,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 type="text"
                 value={concept.title}
                 onChange={(e) => onUpdateConcept(concept.id, {title: e.target.value})}
-                className="mt-1 w-full rounded-md border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-blue-500"
+                className="mt-1 w-full rounded-md border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-blue-500 dark:focus:bg-slate-950"
               />
             </div>
 
@@ -149,6 +150,18 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             </div>
 
             <div>
+              <span className="mb-1 block text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                Labels
+              </span>
+              <LabelChipsEditor
+                compact
+                labels={concept.labels ?? []}
+                onChange={(labels) => onUpdateConcept(concept.id, {labels})}
+                placeholder="Add label..."
+              />
+            </div>
+
+            <div>
               <label
                 htmlFor="inspector-concept-desc"
                 className="block text-[11px] font-medium text-slate-500 dark:text-slate-400"
@@ -160,7 +173,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 rows={4}
                 value={concept.description}
                 onChange={(e) => onUpdateConcept(concept.id, {description: e.target.value})}
-                className="mt-1 w-full rounded-md border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs leading-relaxed text-slate-800 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                className="mt-1 w-full rounded-md border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs leading-relaxed text-slate-800 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:bg-slate-950"
               />
             </div>
           </section>
@@ -222,7 +235,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   aria-label="Relationship kind"
                   value={newRelKind}
                   onChange={(e) => setNewRelKind(e.target.value as RelationshipKind)}
-                  className="w-28 rounded border border-slate-200 bg-white px-1.5 py-1 text-[11px] dark:border-slate-700 dark:bg-slate-900"
+                  className="w-28 rounded border border-slate-200 bg-white px-1.5 py-1 text-[11px] text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 >
                   <option value="depends on">depends on</option>
                   <option value="generalizes">generalizes</option>
@@ -234,7 +247,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   aria-label="Target concept"
                   value={newRelTarget}
                   onChange={(e) => setNewRelTarget(e.target.value)}
-                  className="min-w-0 flex-1 rounded border border-slate-200 bg-white px-1.5 py-1 text-[11px] dark:border-slate-700 dark:bg-slate-900"
+                  className="min-w-0 flex-1 rounded border border-slate-200 bg-white px-1.5 py-1 text-[11px] text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 >
                   <option value="">Link concept...</option>
                   {otherConcepts.map((c) => (
@@ -286,7 +299,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       equationIds: [...concept.equationIds, e.target.value],
                     });
                   }}
-                  className="max-w-[130px] rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] dark:border-slate-700 dark:bg-slate-900"
+                  className="max-w-[130px] rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 >
                   <option value="">+ Link eq...</option>
                   {availableEquations.map((eq) => (
@@ -334,7 +347,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               rows={3}
               value={concept.inlineNotes}
               onChange={(e) => onUpdateConcept(concept.id, {inlineNotes: e.target.value})}
-              className="w-full rounded-md border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs leading-relaxed text-slate-700 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+              className="w-full rounded-md border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs leading-relaxed text-slate-700 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:focus:bg-slate-950"
             />
             {linkedNotebooks.length > 0 && (
               <div className="space-y-1">
@@ -434,14 +447,14 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 placeholder="New review question..."
                 value={newQuestion}
                 onChange={(e) => setNewQuestion(e.target.value)}
-                className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
               <input
                 type="text"
                 placeholder="Expected answer..."
                 value={newAnswer}
                 onChange={(e) => setNewAnswer(e.target.value)}
-                className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
               <button
                 type="button"
@@ -505,7 +518,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 rows={4}
                 value={eq.latex}
                 onChange={(e) => onUpdateEquation(eq.id, {latex: e.target.value})}
-                className="mt-1 w-full rounded-md border border-slate-200 bg-slate-50 p-2 font-mono text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="mt-1 w-full rounded-md border border-slate-200 bg-slate-50 p-2 font-mono text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-blue-500 dark:focus:bg-slate-950"
               />
             </div>
 
@@ -519,7 +532,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             </div>
           </section>
 
-          {/* Assumptions */}
+          {/* Editable Assumptions */}
           <section className="space-y-2 p-4">
             <h3 className="text-xs font-semibold text-slate-800 dark:text-slate-200">
               Assumptions ({eq.assumptions.length})
@@ -528,9 +541,21 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               {eq.assumptions.map((a, idx) => (
                 <li
                   key={idx}
-                  className="flex items-start justify-between gap-2 rounded bg-slate-50 px-2.5 py-1.5 dark:bg-slate-900/50"
+                  className="flex items-center gap-1.5"
                 >
-                  <span className="leading-relaxed">{a}</span>
+                  <input
+                    type="text"
+                    aria-label={`Inspector assumption ${idx + 1}`}
+                    value={a}
+                    onChange={(e) =>
+                      onUpdateEquation(eq.id, {
+                        assumptions: eq.assumptions.map((item, i) =>
+                          i === idx ? e.target.value : item
+                        ),
+                      })
+                    }
+                    className="min-w-0 flex-1 rounded border border-slate-200 bg-slate-50/80 px-2 py-1 text-xs text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:bg-slate-950"
+                  />
                   <button
                     type="button"
                     aria-label="Remove assumption"
@@ -539,7 +564,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                         assumptions: eq.assumptions.filter((_, i) => i !== idx),
                       })
                     }
-                    className="mt-0.5 text-slate-400 hover:text-rose-600"
+                    className="text-slate-400 hover:text-rose-600"
                   >
                     <Trash2 className="h-3 w-3" />
                   </button>
@@ -552,7 +577,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 placeholder="Add assumption..."
                 value={newAssumption}
                 onChange={(e) => setNewAssumption(e.target.value)}
-                className="min-w-0 flex-1 rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                className="min-w-0 flex-1 rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
               <button
                 type="button"
@@ -571,40 +596,75 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             </div>
           </section>
 
-          {/* Symbols */}
+          {/* Editable Symbols */}
           <section className="space-y-2 p-4">
             <h3 className="text-xs font-semibold text-slate-800 dark:text-slate-200">
               Symbols ({eq.symbols.length})
             </h3>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               {eq.symbols.map((sym, idx) => (
                 <div
                   key={idx}
-                  className="flex items-start justify-between gap-2 rounded border border-slate-200/80 px-2.5 py-1.5 text-xs dark:border-slate-800"
+                  className="space-y-1.5 rounded border border-slate-200/80 bg-slate-50/40 p-2 text-xs dark:border-slate-800 dark:bg-slate-900/40"
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <KatexMath latex={sym.symbol} />
-                      <span className="font-mono text-[11px] text-slate-400">
-                        {sym.unitsOrDomain}
+                  <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                      <span className="shrink-0">
+                        <KatexMath latex={sym.symbol} />
                       </span>
+                      <input
+                        type="text"
+                        aria-label={`Inspector symbol LaTeX ${idx + 1}`}
+                        value={sym.symbol}
+                        onChange={(e) =>
+                          onUpdateEquation(eq.id, {
+                            symbols: eq.symbols.map((s, i) =>
+                              i === idx ? {...s, symbol: e.target.value} : s
+                            ),
+                          })
+                        }
+                        className="min-w-0 flex-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      />
                     </div>
-                    <div className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-400">
-                      {sym.meaning}
-                    </div>
+                    <input
+                      type="text"
+                      aria-label={`Inspector symbol units ${idx + 1}`}
+                      value={sym.unitsOrDomain}
+                      onChange={(e) =>
+                        onUpdateEquation(eq.id, {
+                          symbols: eq.symbols.map((s, i) =>
+                            i === idx ? {...s, unitsOrDomain: e.target.value} : s
+                          ),
+                        })
+                      }
+                      className="w-20 rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Remove symbol"
+                      onClick={() =>
+                        onUpdateEquation(eq.id, {
+                          symbols: eq.symbols.filter((_, i) => i !== idx),
+                        })
+                      }
+                      className="text-slate-400 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    aria-label="Remove symbol"
-                    onClick={() =>
+                  <input
+                    type="text"
+                    aria-label={`Inspector symbol meaning ${idx + 1}`}
+                    value={sym.meaning}
+                    onChange={(e) =>
                       onUpdateEquation(eq.id, {
-                        symbols: eq.symbols.filter((_, i) => i !== idx),
+                        symbols: eq.symbols.map((s, i) =>
+                          i === idx ? {...s, meaning: e.target.value} : s
+                        ),
                       })
                     }
-                    className="text-slate-400 hover:text-rose-600"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
+                    className="w-full rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                  />
                 </div>
               ))}
             </div>
@@ -614,21 +674,21 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 placeholder="Symbol (LaTeX)"
                 value={newSymbolLatex}
                 onChange={(e) => setNewSymbolLatex(e.target.value)}
-                className="rounded border border-slate-200 bg-white px-2 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
+                className="rounded border border-slate-200 bg-white px-2 py-1 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
               <input
                 type="text"
                 placeholder="Units/Domain"
                 value={newSymbolUnits}
                 onChange={(e) => setNewSymbolUnits(e.target.value)}
-                className="rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                className="rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
               <input
                 type="text"
                 placeholder="Meaning..."
                 value={newSymbolMeaning}
                 onChange={(e) => setNewSymbolMeaning(e.target.value)}
-                className="col-span-2 rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                className="col-span-2 rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
               <button
                 type="button"
@@ -796,14 +856,14 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   aria-label="Annotation page number"
                   value={newAnnotationPage}
                   onChange={(e) => setNewAnnotationPage(e.target.value)}
-                  className="w-16 rounded border border-slate-200 bg-white px-2 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
+                  className="w-16 rounded border border-slate-200 bg-white px-2 py-1 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 />
                 <input
                   type="text"
                   placeholder="Add note on page..."
                   value={newAnnotationComment}
                   onChange={(e) => setNewAnnotationComment(e.target.value)}
-                  className="min-w-0 flex-1 rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                  className="min-w-0 flex-1 rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 />
               </div>
               <button
@@ -850,7 +910,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       linkedConceptIds: [...pdf.linkedConceptIds, e.target.value],
                     });
                   }}
-                  className="max-w-[125px] rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] dark:border-slate-700 dark:bg-slate-900"
+                  className="max-w-[125px] rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 >
                   <option value="">+ Link...</option>
                   {unlinkedConcepts.map((c) => (
@@ -936,14 +996,14 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 aria-label="Bookmark page number"
                 value={newBookmarkPage}
                 onChange={(e) => setNewBookmarkPage(e.target.value)}
-                className="w-14 rounded border border-slate-200 bg-white px-2 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
+                className="w-14 rounded border border-slate-200 bg-white px-2 py-1 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
               <input
                 type="text"
                 placeholder="Bookmark label..."
                 value={newBookmarkLabel}
                 onChange={(e) => setNewBookmarkLabel(e.target.value)}
-                className="min-w-0 flex-1 rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                className="min-w-0 flex-1 rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
               <button
                 type="button"

@@ -64,6 +64,8 @@ function normalizeStore(raw: Partial<RootWorkspaceStore>): RootWorkspaceStore {
     ...p,
     data: {
       ...p.data,
+      concepts: (p.data.concepts ?? []).map((c) => ({...c, labels: c.labels ?? []})),
+      typedNotebooks: (p.data.typedNotebooks ?? []).map((n) => ({...n, tags: n.tags ?? []})),
       researchMaps: p.data.researchMaps ?? [],
     },
   }));
@@ -339,6 +341,7 @@ export default function App() {
             title: `${name} Core Hypothesis`,
             type: 'Conjecture',
             domain,
+            labels: ['hypothesis'],
             description: `Primary research premise for ${name}.`,
             equationIds: [],
             notebookIds: [nbId],
@@ -398,6 +401,7 @@ export default function App() {
             id: nbId,
             title: `${name} Notes`,
             folder: domain,
+            tags: ['overview'],
             linkedConceptIds: [`concept-${ts}`],
             linkedEquationIds: [],
             content: `# ${name}\n\n## 1. Research Framing\nDocument definitions, equations, and [[Key Concepts]] here.`,
@@ -528,6 +532,7 @@ export default function App() {
         title: `Untitled Concept ${data.concepts.length + 1}`,
         type: 'Definition',
         domain: activeProject.domain,
+        labels: [],
         description: 'Define the core mathematical or physical concept here.',
         equationIds: [],
         notebookIds: [],
@@ -575,6 +580,7 @@ export default function App() {
         id: `nb-${ts}`,
         title: `Notes ${data.typedNotebooks.length + 1}`,
         folder: activeProject.domain,
+        tags: [],
         content:
           '# New Mathematical Note\n\nWrite prose with inline math $E = \\hbar \\omega$ or display blocks:\n\n$$\\hat{H}\\psi_n = E_n\\psi_n$$',
         linkedConceptIds: [],
@@ -819,6 +825,7 @@ export default function App() {
       title: label,
       type: 'Definition',
       domain: activeProject.domain,
+      labels: ['notebook-concept'],
       description: `Concept created from notebook label "${label}".`,
       equationIds: [],
       notebookIds: [notebookId],
@@ -969,6 +976,7 @@ export default function App() {
             onUpdateResearchMap={updateResearchMap}
             onSelectInspector={(t) => setLayout((p) => ({...p, inspectorTarget: t}))}
             onOpenTab={openEntityTab}
+            onCreateResearchMap={() => handleCreateItem('research-map')}
           />
         ) : null;
       }
@@ -982,6 +990,7 @@ export default function App() {
             onSelectInspector={(t) => setLayout((p) => ({...p, inspectorTarget: t}))}
             onOpenTab={openEntityTab}
             onGenerateMapFromNotebook={handleGenerateMapFromNotebook}
+            onCreateMap={() => handleCreateItem('concept-map')}
           />
         ) : null;
       }
@@ -1002,6 +1011,7 @@ export default function App() {
             onUpdateConcept={updateConcept}
             onSelectInspector={(t) => setLayout((p) => ({...p, inspectorTarget: t}))}
             onOpenTab={openEntityTab}
+            onCreateConcept={() => handleCreateItem('concept')}
           />
         ) : null;
       }
@@ -1014,6 +1024,7 @@ export default function App() {
             onUpdateDerivation={updateDerivation}
             onSelectInspector={(t) => setLayout((p) => ({...p, inspectorTarget: t}))}
             onOpenTab={openEntityTab}
+            onCreateDerivation={() => handleCreateItem('derivation')}
           />
         ) : null;
       }
@@ -1026,6 +1037,7 @@ export default function App() {
             onUpdateEquation={updateEquation}
             onSelectInspector={(t) => setLayout((p) => ({...p, inspectorTarget: t}))}
             onOpenTab={openEntityTab}
+            onCreateEquation={() => handleCreateItem('equation')}
           />
         ) : null;
       }
@@ -1039,6 +1051,9 @@ export default function App() {
             onSelectInspector={(t) => setLayout((p) => ({...p, inspectorTarget: t}))}
             onGenerateMapFromNotebook={handleGenerateMapFromNotebook}
             onCreateConceptFromLabel={handleCreateConceptFromLabel}
+            onRenameConcept={(conceptId, newTitle) => updateConcept(conceptId, {title: newTitle})}
+            onOpenTab={openEntityTab}
+            onCreateNotebook={() => handleCreateItem('typed-notebook')}
           />
         ) : null;
       }
@@ -1047,8 +1062,11 @@ export default function App() {
         return hnb ? (
           <HandwrittenNotebookView
             notebook={hnb}
+            data={data}
             theme={rootStore.settings.theme}
             onUpdateNotebook={updateHandwrittenNotebook}
+            onOpenTab={openEntityTab}
+            onCreateNotebook={() => handleCreateItem('handwritten-notebook')}
           />
         ) : null;
       }
@@ -1057,8 +1075,10 @@ export default function App() {
         return pdf ? (
           <PdfLibraryView
             pdf={pdf}
+            data={data}
             requestedPage={pdfPageJump?.pdfId === pdf.id ? pdfPageJump.page : null}
             onUpdatePdf={updatePdf}
+            onOpenTab={openEntityTab}
           />
         ) : null;
       }
@@ -1262,7 +1282,7 @@ export default function App() {
                           : p.inspectorTarget,
                       }));
                     }}
-                    className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] dark:border-slate-700 dark:bg-slate-900"
+                    className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   >
                     {layout.tabs.map((t) => (
                       <option key={t.id} value={t.id}>

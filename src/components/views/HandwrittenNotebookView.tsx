@@ -24,13 +24,19 @@ import type {
   InkTool,
   PaperPattern,
   PaperSizeId,
+  WorkspaceData,
+  WorkspaceTabKind,
 } from '../../types/workspace';
 import {getPaperDimensions, PAPER_SIZES} from '../../utils/importParsers';
+import {EntitySwitcher} from '../EntitySwitcher';
 
 interface HandwrittenNotebookViewProps {
   notebook: HandwrittenNotebook;
+  data: WorkspaceData;
   theme: 'light' | 'dark';
   onUpdateNotebook: (id: string, patch: Partial<HandwrittenNotebook>) => void;
+  onOpenTab: (kind: WorkspaceTabKind, entityId: string, title: string) => void;
+  onCreateNotebook?: () => void;
 }
 
 const INK_COLORS = [
@@ -162,7 +168,6 @@ function drawPaperBackground(
 function renderStroke(
   ctx: CanvasRenderingContext2D,
   s: InkStroke,
-  pattern: PaperPattern,
   theme: 'light' | 'dark'
 ) {
   if (s.points.length < 1) return;
@@ -188,14 +193,9 @@ function renderStroke(
   }
 
   if (s.tool === 'eraser') {
-    ctx.strokeStyle =
-      pattern === 'canvas'
-        ? theme === 'dark'
-          ? '#14171c'
-          : '#f7f3ea'
-        : theme === 'dark'
-        ? '#0f141e'
-        : '#ffffff';
+    // Erase only ink pixels on the transparent ink canvas so the background paper grid stays untouched
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.strokeStyle = 'rgba(0,0,0,1)';
     ctx.lineWidth = Math.max(18, s.width * 5);
   } else if (s.tool === 'highlighter') {
     ctx.globalAlpha = 0.28;
@@ -236,8 +236,11 @@ function renderStroke(
 
 export const HandwrittenNotebookView: React.FC<HandwrittenNotebookViewProps> = ({
   notebook,
+  data,
   theme,
   onUpdateNotebook,
+  onOpenTab,
+  onCreateNotebook,
 }) => {
   const [pageIdx, setPageIdx] = useState(0);
   const [tool, setTool] = useState<InkTool>('pen');
@@ -249,7 +252,8 @@ export const HandwrittenNotebookView: React.FC<HandwrittenNotebookViewProps> = (
   const [textDraftPos, setTextDraftPos] = useState<{x: number; y: number} | null>(null);
   const [textDraftValue, setTextDraftValue] = useState('');
 
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const bgCanvasRef = useRef<HTMLCanvasElement>(null);
+  const inkCanvasRef = useRef<HTMLCanvasElement>(null);
   const scrollWrapRef = useRef<HTMLDivElement>(null);
   const activeStrokeRef = useRef<InkStroke | null>(null);
 
@@ -261,25 +265,31 @@ export const HandwrittenNotebookView: React.FC<HandwrittenNotebookViewProps> = (
     setTextDraftPos(null);
   }, [notebook.id]);
 
-  // Redraw full paper + all strokes whenever page, pattern, size, theme, or preview changes
+  // Draw paper background separately so ink eraser never wipes grids/dots
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || !currentPage) return;
-    const ctx = canvas.getContext('2d');
+    const bgCanvas = bgCanvasRef.current;
+    if (!bgCanvas) return;
+    const ctx = bgCanvas.getContext('2d');
     if (!ctx) return;
 
-    const w = canvas.width;
-    const h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
+    ctx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+    drawPaperBackground(ctx, bgCanvas.width, bgCanvas.height, notebook.paperPattern, theme);
+  }, [notebook.paperPattern, paperSpec.width, paperSpec.height, theme]);
 
-    drawPaperBackground(ctx, w, h, notebook.paperPattern, theme);
-    currentPage.strokes.forEach((s) => renderStroke(ctx, s, notebook.paperPattern, theme));
+  // Redraw ink strokes on transparent ink canvas
+  useEffect(() => {
+    const inkCanvas = inkCanvasRef.current;
+    if (!inkCanvas || !currentPage) return;
+    const ctx = inkCanvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.clearRect(0, 0, inkCanvas.width, inkCanvas.height);
+    currentPage.strokes.forEach((s) => renderStroke(ctx, s, theme));
     if (previewStroke) {
-      renderStroke(ctx, previewStroke, notebook.paperPattern, theme);
+      renderStroke(ctx, previewStroke, theme);
     }
   }, [
     currentPage,
-    notebook.paperPattern,
     paperSpec.width,
     paperSpec.height,
     theme,
@@ -287,7 +297,7 @@ export const HandwrittenNotebookView: React.FC<HandwrittenNotebookViewProps> = (
   ]);
 
   const getCanvasPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current!;
+    const canvas = inkCanvasRef.current!;
     const rect = canvas.getBoundingClientRect();
     return {
       x: Math.round(((e.clientX - rect.left) / rect.width) * canvas.width),
@@ -372,11 +382,21 @@ export const HandwrittenNotebookView: React.FC<HandwrittenNotebookViewProps> = (
   };
 
   const handleExportPng = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    const bgCanvas = bgCanvasRef.current;
+    const inkCanvas = inkCanvasRef.current;
+    if (!bgCanvas || !inkCanvas) return;
+
+    const out = document.createElement('canvas');
+    out.width = bgCanvas.width;
+    out.height = bgCanvas.height;
+    const outCtx = out.getContext('2d');
+    if (!outCtx) return;
+    outCtx.drawImage(bgCanvas, 0, 0);
+    outCtx.drawImage(inkCanvas, 0, 0);
+
     const link = document.createElement('a');
     link.download = `${notebook.title.replace(/\s+/g, '_')}_p${pageIdx + 1}.png`;
-    link.href = canvas.toDataURL('image/png');
+    link.href = out.toDataURL('image/png');
     link.click();
   };
 
@@ -395,12 +415,29 @@ export const HandwrittenNotebookView: React.FC<HandwrittenNotebookViewProps> = (
       {/* Row 1: Title, Paper Size, Paper Template, Zoom, Page Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-theme-surface px-4 py-2 dark:border-slate-800">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
+          <EntitySwitcher
+            entityLabel="Sketchbook"
+            items={data.handwrittenNotebooks.map((nb) => ({
+              id: nb.id,
+              label: nb.title,
+            }))}
+            activeId={notebook.id}
+            onSelect={(id) => {
+              const chosen = data.handwrittenNotebooks.find((n) => n.id === id);
+              if (chosen) {
+                onOpenTab('handwritten-notebook', chosen.id, chosen.title);
+              }
+            }}
+            onCreateNew={onCreateNotebook}
+            newButtonLabel="New"
+          />
+
           <input
             type="text"
             aria-label="Handwritten notebook title"
             value={notebook.title}
             onChange={(e) => onUpdateNotebook(notebook.id, {title: e.target.value})}
-            className="font-display min-w-[265px] flex-1 max-w-md bg-transparent text-sm font-semibold text-slate-900 focus:outline-none dark:text-slate-100"
+            className="font-display min-w-[180px] flex-1 max-w-md bg-transparent text-sm font-semibold text-slate-900 focus:outline-none dark:text-slate-100"
           />
 
           <select
@@ -409,7 +446,7 @@ export const HandwrittenNotebookView: React.FC<HandwrittenNotebookViewProps> = (
             onChange={(e) =>
               onUpdateNotebook(notebook.id, {paperSize: e.target.value as PaperSizeId})
             }
-            className="rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+            className="rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             title="Page paper dimensions (Xournal++ presets)"
           >
             {PAPER_SIZES.map((ps) => (
@@ -425,7 +462,7 @@ export const HandwrittenNotebookView: React.FC<HandwrittenNotebookViewProps> = (
             onChange={(e) =>
               onUpdateNotebook(notebook.id, {paperPattern: e.target.value as PaperPattern})
             }
-            className="rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+            className="rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             title="Background paper template"
           >
             <option value="dot">Dot grid</option>
@@ -599,7 +636,7 @@ export const HandwrittenNotebookView: React.FC<HandwrittenNotebookViewProps> = (
             aria-label="Stroke width"
             value={strokeWidth}
             onChange={(e) => setStrokeWidth(Number(e.target.value))}
-            className="rounded border border-slate-200 bg-white px-2 py-0.5 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
+            className="rounded border border-slate-200 bg-white px-2 py-0.5 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           >
             <option value={1}>1.0px Fine</option>
             <option value={1.5}>1.5px Thin</option>
@@ -680,7 +717,18 @@ export const HandwrittenNotebookView: React.FC<HandwrittenNotebookViewProps> = (
           }}
         >
           <canvas
-            ref={canvasRef}
+            ref={bgCanvasRef}
+            data-testid="handwritten-bg-canvas"
+            width={paperSpec.width}
+            height={paperSpec.height}
+            style={{
+              width: Math.round(paperSpec.width * zoom),
+              height: Math.round(paperSpec.height * zoom),
+            }}
+            className="pointer-events-none block rounded-md"
+          />
+          <canvas
+            ref={inkCanvasRef}
             data-testid="handwritten-canvas"
             width={paperSpec.width}
             height={paperSpec.height}
@@ -691,7 +739,7 @@ export const HandwrittenNotebookView: React.FC<HandwrittenNotebookViewProps> = (
               width: Math.round(paperSpec.width * zoom),
               height: Math.round(paperSpec.height * zoom),
             }}
-            className={`block touch-none rounded-md ${
+            className={`absolute inset-0 block touch-none rounded-md bg-transparent ${
               tool === 'text' ? 'cursor-text' : 'cursor-crosshair'
             }`}
           />
@@ -717,7 +765,7 @@ export const HandwrittenNotebookView: React.FC<HandwrittenNotebookViewProps> = (
                   if (e.key === 'Enter') commitTextAnnotation();
                   if (e.key === 'Escape') setTextDraftPos(null);
                 }}
-                className="w-44 bg-transparent px-1.5 py-0.5 text-xs focus:outline-none"
+                className="w-44 bg-transparent px-1.5 py-0.5 text-xs text-slate-900 focus:outline-none dark:text-slate-100"
               />
               <button
                 type="button"

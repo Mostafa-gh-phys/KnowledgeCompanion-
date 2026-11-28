@@ -7,19 +7,24 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import type {PdfDocument} from '../../types/workspace';
+import type {PdfDocument, WorkspaceData, WorkspaceTabKind} from '../../types/workspace';
 import {KatexMath} from '../MathRenderer';
+import {EntitySwitcher} from '../EntitySwitcher';
 
 interface PdfLibraryViewProps {
   pdf: PdfDocument;
+  data: WorkspaceData;
   requestedPage?: number | null;
   onUpdatePdf: (id: string, patch: Partial<PdfDocument>) => void;
+  onOpenTab: (kind: WorkspaceTabKind, entityId: string, title: string) => void;
 }
 
 export const PdfLibraryView: React.FC<PdfLibraryViewProps> = ({
   pdf,
+  data,
   requestedPage,
   onUpdatePdf,
+  onOpenTab,
 }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [zoomPercent, setZoomPercent] = useState(100);
@@ -45,13 +50,24 @@ export const PdfLibraryView: React.FC<PdfLibraryViewProps> = ({
     <div className="flex h-full flex-col bg-slate-100/80 dark:bg-[#090c12]">
       {/* Reader Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-[#0e121a]">
-        <div className="min-w-0">
-          <h2 className="font-display truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
-            {pdf.title}
-          </h2>
-          <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-            {pdf.authors} · {pdf.venue} · {pdf.year}
-          </p>
+        <div className="flex flex-wrap items-center gap-3 min-w-0">
+          <EntitySwitcher
+            entityLabel="PDF"
+            items={data.pdfs.map((p) => ({id: p.id, label: p.title}))}
+            activeId={pdf.id}
+            onSelect={(id) => {
+              const chosen = data.pdfs.find((p) => p.id === id);
+              if (chosen) onOpenTab('pdf', chosen.id, chosen.title);
+            }}
+          />
+          <div className="min-w-0">
+            <h2 className="font-display truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+              {pdf.title}
+            </h2>
+            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+              {pdf.authors} · {pdf.venue} · {pdf.year}
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -210,7 +226,7 @@ export const PdfLibraryView: React.FC<PdfLibraryViewProps> = ({
                             placeholder="Write scholarly note..."
                             value={commentDraft}
                             onChange={(e) => setCommentDraft(e.target.value)}
-                            className="mt-1.5 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                            className="mt-1.5 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                           />
                           <div className="mt-2 flex justify-end gap-2">
                             <button

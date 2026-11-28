@@ -2,6 +2,7 @@ import React, {useState} from 'react';
 import {CheckCircle2, Edit3, Plus, Sigma, Trash2} from 'lucide-react';
 import type {Derivation, DerivationStep, InspectorTarget, WorkspaceData, WorkspaceTabKind} from '../../types/workspace';
 import {KatexMath} from '../MathRenderer';
+import {EntitySwitcher} from '../EntitySwitcher';
 
 interface DerivationViewProps {
   derivation: Derivation;
@@ -9,6 +10,7 @@ interface DerivationViewProps {
   onUpdateDerivation: (id: string, patch: Partial<Derivation>) => void;
   onSelectInspector: (target: InspectorTarget) => void;
   onOpenTab: (kind: WorkspaceTabKind, entityId: string, title: string) => void;
+  onCreateDerivation?: () => void;
 }
 
 export const DerivationView: React.FC<DerivationViewProps> = ({
@@ -17,6 +19,7 @@ export const DerivationView: React.FC<DerivationViewProps> = ({
   onUpdateDerivation,
   onSelectInspector,
   onOpenTab,
+  onCreateDerivation,
 }) => {
   const [selectedStepId, setSelectedStepId] = useState<string>(derivation.steps[0]?.id ?? '');
   const [editingStepId, setEditingStepId] = useState<string | null>(null);
@@ -46,24 +49,46 @@ export const DerivationView: React.FC<DerivationViewProps> = ({
   const linkedConcepts = data.concepts.filter((c) => derivation.conceptIds.includes(c.id));
 
   return (
-    <div className="h-full overflow-y-auto bg-white dark:bg-[#0b0e14]">
+    <div className="h-full overflow-y-auto bg-theme-surface">
       <div className="mx-auto max-w-3xl px-6 py-6 space-y-6">
         {/* Header */}
-        <header className="border-b border-slate-200 pb-5 dark:border-slate-800">
+        <header className="border-b border-slate-200 pb-5 dark:border-slate-800 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-xs text-slate-500 dark:text-slate-400">
-              <span>{derivation.domain}</span>
-              <span className="mx-2">·</span>
+            <EntitySwitcher
+              entityLabel="Derivation"
+              items={data.derivations.map((d) => ({
+                id: d.id,
+                label: d.title,
+              }))}
+              activeId={derivation.id}
+              onSelect={(id) => {
+                const chosen = data.derivations.find((d) => d.id === id);
+                if (chosen) {
+                  onOpenTab('derivation', chosen.id, chosen.title);
+                }
+              }}
+              onCreateNew={onCreateDerivation}
+              newButtonLabel="New Derivation"
+            />
+            <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <input
+                type="text"
+                aria-label="Derivation domain"
+                value={derivation.domain}
+                onChange={(e) => onUpdateDerivation(derivation.id, {domain: e.target.value})}
+                className="w-40 rounded border border-slate-200 bg-white px-2 py-0.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              />
+              <span aria-hidden="true">·</span>
               <span className="font-mono tabular-nums">{derivation.steps.length} steps</span>
+              <button
+                type="button"
+                onClick={addStep}
+                className="ml-1 inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Add step</span>
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={addStep}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Add step</span>
-            </button>
           </div>
 
           <input
@@ -71,12 +96,16 @@ export const DerivationView: React.FC<DerivationViewProps> = ({
             aria-label="Derivation title"
             value={derivation.title}
             onChange={(e) => onUpdateDerivation(derivation.id, {title: e.target.value})}
-            className="font-display mt-2 w-full bg-transparent text-2xl font-bold tracking-tight text-slate-900 focus:outline-none dark:text-slate-50"
+            className="font-display w-full bg-transparent text-2xl font-bold tracking-tight text-slate-900 focus:outline-none dark:text-slate-50"
           />
 
-          <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            {derivation.summary}
-          </p>
+          <textarea
+            aria-label="Derivation summary"
+            rows={2}
+            value={derivation.summary}
+            onChange={(e) => onUpdateDerivation(derivation.id, {summary: e.target.value})}
+            className="w-full resize-none rounded-md bg-transparent text-sm leading-relaxed text-slate-600 focus:bg-slate-50 focus:px-2 focus:py-1 focus:outline-none dark:text-slate-300 dark:focus:bg-slate-900/70"
+          />
 
           {linkedConcepts.length > 0 && (
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -128,7 +157,7 @@ export const DerivationView: React.FC<DerivationViewProps> = ({
                       value={step.title}
                       onClick={(e) => e.stopPropagation()}
                       onChange={(e) => updateStep(step.id, {title: e.target.value})}
-                      className="flex-1 rounded border border-slate-300 bg-white px-2 py-1 text-sm font-semibold dark:border-slate-700 dark:bg-slate-900"
+                      className="flex-1 rounded border border-slate-300 bg-white px-2 py-1 text-sm font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                     />
                   ) : (
                     <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -201,7 +230,7 @@ export const DerivationView: React.FC<DerivationViewProps> = ({
                         rows={2}
                         value={step.latex}
                         onChange={(e) => updateStep(step.id, {latex: e.target.value})}
-                        className="mt-1 w-full rounded border border-slate-300 bg-white p-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
+                        className="mt-1 w-full rounded border border-slate-300 bg-white p-2 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:bg-slate-950"
                       />
                     </div>
                     <div>
@@ -212,7 +241,7 @@ export const DerivationView: React.FC<DerivationViewProps> = ({
                         rows={2}
                         value={step.justification}
                         onChange={(e) => updateStep(step.id, {justification: e.target.value})}
-                        className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+                        className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:bg-slate-950"
                       />
                     </div>
                     <div>
@@ -223,7 +252,7 @@ export const DerivationView: React.FC<DerivationViewProps> = ({
                         type="text"
                         value={step.assumptionNote ?? ''}
                         onChange={(e) => updateStep(step.id, {assumptionNote: e.target.value})}
-                        className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                        className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:bg-slate-950"
                       />
                     </div>
                   </div>

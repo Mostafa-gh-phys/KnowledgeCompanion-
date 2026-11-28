@@ -162,7 +162,7 @@ export const ReferencesView: React.FC<ReferencesViewProps> = ({
                 placeholder="Filter by author, title, arXiv..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="w-52 rounded-md border border-slate-200 bg-slate-50/70 pl-8 pr-2.5 py-1.5 text-xs focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900"
+                className="w-52 rounded-md border border-slate-200 bg-slate-50/70 pl-8 pr-2.5 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:bg-slate-950"
               />
             </div>
 
@@ -172,7 +172,7 @@ export const ReferencesView: React.FC<ReferencesViewProps> = ({
               onChange={(e) =>
                 setStatusFilter(e.target.value as 'All' | ResearchReference['readStatus'])
               }
-              className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+              className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             >
               <option value="All">All statuses</option>
               <option value="Unread">Unread</option>
@@ -247,7 +247,7 @@ export const ReferencesView: React.FC<ReferencesViewProps> = ({
                             readStatus: e.target.value as ResearchReference['readStatus'],
                           })
                         }
-                        className="rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium dark:border-slate-700 dark:bg-slate-900"
+                        className="rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                       >
                         <option value="Unread">Unread</option>
                         <option value="Reading">Reading</option>
@@ -365,7 +365,7 @@ export const ReferencesView: React.FC<ReferencesViewProps> = ({
                           libraryType: e.target.value as 'users' | 'groups',
                         })
                       }
-                      className="mt-1 w-full rounded border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                      className="mt-1 w-full rounded border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                     >
                       <option value="users">Personal User</option>
                       <option value="groups">Group Library</option>
@@ -380,7 +380,7 @@ export const ReferencesView: React.FC<ReferencesViewProps> = ({
                       placeholder="e.g. 4829104 (from zotero.org/settings/keys)"
                       value={zotero.libraryId}
                       onChange={(e) => onUpdateZoteroConfig({libraryId: e.target.value})}
-                      className="mt-1 w-full rounded border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
+                      className="mt-1 w-full rounded border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                     />
                   </div>
                 </div>
@@ -394,7 +394,7 @@ export const ReferencesView: React.FC<ReferencesViewProps> = ({
                     placeholder="Private library read key..."
                     value={zotero.apiKey}
                     onChange={(e) => onUpdateZoteroConfig({apiKey: e.target.value})}
-                    className="mt-1 w-full rounded border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
+                    className="mt-1 w-full rounded border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   />
                 </div>
 
@@ -444,7 +444,7 @@ export const ReferencesView: React.FC<ReferencesViewProps> = ({
                   placeholder="@article{Key2026, author={...}, title={...}, journal={...}, year={2026}}"
                   value={pasteText}
                   onChange={(e) => setPasteText(e.target.value)}
-                  className="w-full rounded border border-slate-200 bg-slate-50 p-2.5 font-mono text-[11px] dark:border-slate-700 dark:bg-slate-900"
+                  className="w-full rounded border border-slate-200 bg-slate-50 p-2.5 font-mono text-[11px] text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 />
 
                 <button

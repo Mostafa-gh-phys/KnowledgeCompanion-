@@ -18,6 +18,7 @@ import type {
   WorkspaceData,
   WorkspaceTabKind,
 } from '../../types/workspace';
+import {EntitySwitcher} from '../EntitySwitcher';
 
 interface ConceptMapViewProps {
   map: ConceptMap;
@@ -26,6 +27,7 @@ interface ConceptMapViewProps {
   onSelectInspector: (target: InspectorTarget) => void;
   onOpenTab: (kind: WorkspaceTabKind, entityId: string, title: string) => void;
   onGenerateMapFromNotebook?: (notebook: TypedNotebook) => void;
+  onCreateMap?: () => void;
 }
 
 export const ConceptMapView: React.FC<ConceptMapViewProps> = ({
@@ -35,6 +37,7 @@ export const ConceptMapView: React.FC<ConceptMapViewProps> = ({
   onSelectInspector,
   onOpenTab,
   onGenerateMapFromNotebook,
+  onCreateMap,
 }) => {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(map.nodes[0]?.id ?? null);
   const [zoom, setZoom] = useState(1);
@@ -130,13 +133,26 @@ export const ConceptMapView: React.FC<ConceptMapViewProps> = ({
     <div className="flex h-full flex-col bg-theme-canvas">
       {/* Canvas Sub-Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-theme-surface px-4 py-2 dark:border-slate-800">
-        <div className="min-w-0">
-          <h2 className="font-display truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
-            {map.title}
-          </h2>
-          <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-            {map.nodes.length} nodes · {map.edges.length} edges · Drag nodes or double-click to edit label
-          </p>
+        <div className="flex flex-wrap items-center gap-3 min-w-0">
+          <EntitySwitcher
+            entityLabel="Map"
+            items={data.conceptMaps.map((m) => ({id: m.id, label: m.title}))}
+            activeId={map.id}
+            onSelect={(id) => {
+              const chosen = data.conceptMaps.find((m) => m.id === id);
+              if (chosen) onOpenTab('concept-map', chosen.id, chosen.title);
+            }}
+            onCreateNew={onCreateMap}
+            newButtonLabel="New Map"
+          />
+          <div className="min-w-0">
+            <h2 className="font-display truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+              {map.title}
+            </h2>
+            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+              {map.nodes.length} nodes · {map.edges.length} edges · Drag nodes or double-click to edit label
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -170,7 +186,7 @@ export const ConceptMapView: React.FC<ConceptMapViewProps> = ({
                 placeholder="Node label..."
                 value={newNodeLabel}
                 onChange={(e) => setNewNodeLabel(e.target.value)}
-                className="w-36 rounded border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                className="w-36 rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
               <button
                 type="submit"
@@ -250,7 +266,7 @@ export const ConceptMapView: React.FC<ConceptMapViewProps> = ({
               value={edgeLabel}
               onChange={(e) => setEdgeLabel(e.target.value)}
               placeholder="Edge label"
-              className="w-28 rounded border border-blue-300 bg-white px-2 py-1 text-xs dark:border-blue-700 dark:bg-slate-900"
+              className="w-28 rounded border border-blue-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-blue-700 dark:bg-slate-900 dark:text-slate-100"
             />
           )}
 
@@ -420,7 +436,7 @@ export const ConceptMapView: React.FC<ConceptMapViewProps> = ({
                           }
                           setEditingNodeId(null);
                         }}
-                        className="w-full rounded border border-blue-500 bg-white px-1.5 py-0.5 text-xs font-semibold dark:bg-slate-900"
+                        className="w-full rounded border border-blue-500 bg-white px-1.5 py-0.5 text-xs font-semibold text-slate-900 dark:bg-slate-900 dark:text-slate-100"
                       />
                     </form>
                   ) : (
