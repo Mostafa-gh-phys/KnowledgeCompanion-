@@ -186,3 +186,32 @@ test('UTF-8 Base64 roundtrip and Xournal++ paper dimensions work properly', () =
   assert.equal(wide.height, 1200);
 });
 
+import {
+  applyLatexSnippet,
+  extractLatexTrigger,
+  filterLatexSnippets,
+  tryAutoPairLatexDelimiter,
+} from './latexAutocomplete';
+
+test('LaTeX autocomplete extracts triggers, ranks matches, inserts snippets with cursor inside braces, and pairs braces', () => {
+  const text = 'd(E) = \\fr';
+  const trig = extractLatexTrigger(text, text.length);
+  assert.deepEqual(trig, {query: '\\fr', startIndex: 7});
+
+  // Escaped backslash should not trigger command autocomplete
+  assert.equal(extractLatexTrigger('\\\\', 2), null);
+
+  const matches = filterLatexSnippets('\\fr');
+  assert.ok(matches.length > 0);
+  assert.equal(matches[0].command, '\\frac');
+
+  const applied = applyLatexSnippet(text, trig!.startIndex, text.length, matches[0]);
+  assert.equal(applied.nextValue, 'd(E) = \\frac{}{}');
+  // Cursor lands right inside first numerator brace: "d(E) = \frac{" -> length 13
+  assert.equal(applied.nextCursorPos, 13);
+
+  const paired = tryAutoPairLatexDelimiter('{', 'x_', 2, 2);
+  assert.deepEqual(paired, {nextValue: 'x_{}', nextCursorPos: 3});
+});
+
+

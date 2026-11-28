@@ -3,6 +3,7 @@ import {CheckCircle2, Edit3, Plus, Sigma, Trash2} from 'lucide-react';
 import type {Derivation, DerivationStep, InspectorTarget, WorkspaceData, WorkspaceTabKind} from '../../types/workspace';
 import {KatexMath} from '../MathRenderer';
 import {EntitySwitcher} from '../EntitySwitcher';
+import {LatexAutocompleteField} from '../LatexAutocompleteField';
 
 interface DerivationViewProps {
   derivation: Derivation;
@@ -226,10 +227,12 @@ export const DerivationView: React.FC<DerivationViewProps> = ({
                       <label className="block text-[11px] font-medium text-slate-500">
                         LaTeX expression
                       </label>
-                      <textarea
+                      <LatexAutocompleteField
+                        ariaLabel={`Step LaTeX ${step.title}`}
                         rows={2}
                         value={step.latex}
-                        onChange={(e) => updateStep(step.id, {latex: e.target.value})}
+                        onChange={(nextLatex) => updateStep(step.id, {latex: nextLatex})}
+                        strictMode={data.settings.katexStrictMode}
                         className="mt-1 w-full rounded border border-slate-300 bg-white p-2 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:bg-slate-950"
                       />
                     </div>

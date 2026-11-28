@@ -22,6 +22,7 @@ import {MarkdownMathView} from '../MathRenderer';
 import {extractConceptMentions} from '../../utils/importParsers';
 import {EntitySwitcher} from '../EntitySwitcher';
 import {LabelChipsEditor} from '../LabelChipsEditor';
+import {LatexAutocompleteField} from '../LatexAutocompleteField';
 
 interface TypedNotebookViewProps {
   notebook: TypedNotebook;
@@ -408,11 +409,15 @@ export const TypedNotebookView: React.FC<TypedNotebookViewProps> = ({
                 : 'w-full'
             }`}
           >
-            <textarea
-              aria-label="Typed notebook Markdown and LaTeX source"
+            <LatexAutocompleteField
+              ariaLabel="Typed notebook Markdown and LaTeX source"
               value={notebook.content}
-              onChange={(e) => onUpdateNotebook(notebook.id, {content: e.target.value})}
+              onChange={(nextContent) => onUpdateNotebook(notebook.id, {content: nextContent})}
               style={{fontSize: `${data.settings.editorFontSize}px`}}
+              strictMode={data.settings.katexStrictMode}
+              enableAutoPair={false}
+              wrapperClassName="relative h-full w-full"
+              popupPlacement="inside-bottom"
               className="h-full w-full resize-none bg-theme-canvas p-5 font-mono leading-relaxed text-slate-800 focus:outline-none dark:text-slate-200"
               spellCheck={false}
             />

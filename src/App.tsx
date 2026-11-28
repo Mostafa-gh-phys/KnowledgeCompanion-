@@ -710,12 +710,35 @@ export default function App() {
 
   // Updaters (history-tracked per active project)
   const updateConcept = (id: string, patch: Partial<Concept>) => {
-    updateActiveProjectData((prev) => ({
-      ...prev,
-      concepts: prev.concepts.map((c) =>
+    updateActiveProjectData((prev) => {
+      const nextConcepts = prev.concepts.map((c) =>
         c.id === id ? {...c, ...patch, updatedAt: new Date().toISOString()} : c
-      ),
-    }));
+      );
+      let nextEquations = prev.equations;
+      if (patch.equationIds) {
+        const targetSet = new Set(patch.equationIds);
+        nextEquations = prev.equations.map((eq) => {
+          const shouldLink = targetSet.has(eq.id);
+          const isLinked = eq.conceptIds.includes(id);
+          if (shouldLink && !isLinked) {
+            return {...eq, conceptIds: [...eq.conceptIds, id], updatedAt: new Date().toISOString()};
+          }
+          if (!shouldLink && isLinked) {
+            return {
+              ...eq,
+              conceptIds: eq.conceptIds.filter((cId) => cId !== id),
+              updatedAt: new Date().toISOString(),
+            };
+          }
+          return eq;
+        });
+      }
+      return {
+        ...prev,
+        concepts: nextConcepts,
+        equations: nextEquations,
+      };
+    });
     if (patch.title) {
       setLayout((prev) => ({
         ...prev,
@@ -727,12 +750,35 @@ export default function App() {
   };
 
   const updateEquation = (id: string, patch: Partial<Equation>) => {
-    updateActiveProjectData((prev) => ({
-      ...prev,
-      equations: prev.equations.map((e) =>
+    updateActiveProjectData((prev) => {
+      const nextEquations = prev.equations.map((e) =>
         e.id === id ? {...e, ...patch, updatedAt: new Date().toISOString()} : e
-      ),
-    }));
+      );
+      let nextConcepts = prev.concepts;
+      if (patch.conceptIds) {
+        const targetSet = new Set(patch.conceptIds);
+        nextConcepts = prev.concepts.map((c) => {
+          const shouldLink = targetSet.has(c.id);
+          const isLinked = c.equationIds.includes(id);
+          if (shouldLink && !isLinked) {
+            return {...c, equationIds: [...c.equationIds, id], updatedAt: new Date().toISOString()};
+          }
+          if (!shouldLink && isLinked) {
+            return {
+              ...c,
+              equationIds: c.equationIds.filter((eqId) => eqId !== id),
+              updatedAt: new Date().toISOString(),
+            };
+          }
+          return c;
+        });
+      }
+      return {
+        ...prev,
+        equations: nextEquations,
+        concepts: nextConcepts,
+      };
+    });
   };
 
   const updateDerivation = (id: string, patch: Partial<Derivation>) => {
@@ -1036,6 +1082,7 @@ export default function App() {
             data={data}
             onUpdateEquation={updateEquation}
             onSelectInspector={(t) => setLayout((p) => ({...p, inspectorTarget: t}))}
+            onOpenInspector={() => setInspectorOpen(true)}
             onOpenTab={openEntityTab}
             onCreateEquation={() => handleCreateItem('equation')}
           />

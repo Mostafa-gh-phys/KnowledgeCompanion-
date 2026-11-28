@@ -26,6 +26,7 @@ import type {
 } from '../types/workspace';
 import {KatexMath} from './MathRenderer';
 import {LabelChipsEditor} from './LabelChipsEditor';
+import {LatexAutocompleteField} from './LatexAutocompleteField';
 
 interface RightInspectorProps {
   data: WorkspaceData;
@@ -494,6 +495,9 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
     if (!eq) return null;
 
     const linkedDerivations = data.derivations.filter((d) => eq.derivationIds.includes(d.id));
+    const availableDerivations = data.derivations.filter((d) => !eq.derivationIds.includes(d.id));
+    const linkedConcepts = data.concepts.filter((c) => eq.conceptIds.includes(c.id));
+    const availableConcepts = data.concepts.filter((c) => !eq.conceptIds.includes(c.id));
     const linkedRefs = data.references.filter((r) => eq.referenceIds.includes(r.id));
 
     return (
@@ -513,11 +517,13 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               >
                 LaTeX source
               </label>
-              <textarea
+              <LatexAutocompleteField
                 id="inspector-eq-latex"
+                ariaLabel="LaTeX source"
                 rows={4}
                 value={eq.latex}
-                onChange={(e) => onUpdateEquation(eq.id, {latex: e.target.value})}
+                onChange={(nextLatex) => onUpdateEquation(eq.id, {latex: nextLatex})}
+                strictMode={data.settings.katexStrictMode}
                 className="mt-1 w-full rounded-md border border-slate-200 bg-slate-50 p-2 font-mono text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-blue-500 dark:focus:bg-slate-950"
               />
             </div>
@@ -574,9 +580,19 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             <div className="flex gap-1.5 pt-1">
               <input
                 type="text"
+                aria-label="New assumption"
                 placeholder="Add assumption..."
                 value={newAssumption}
                 onChange={(e) => setNewAssumption(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && newAssumption.trim()) {
+                    e.preventDefault();
+                    onUpdateEquation(eq.id, {
+                      assumptions: [...eq.assumptions, newAssumption.trim()],
+                    });
+                    setNewAssumption('');
+                  }
+                }}
                 className="min-w-0 flex-1 rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
               <button
@@ -671,6 +687,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             <div className="grid grid-cols-2 gap-1.5 pt-1">
               <input
                 type="text"
+                aria-label="New symbol LaTeX"
                 placeholder="Symbol (LaTeX)"
                 value={newSymbolLatex}
                 onChange={(e) => setNewSymbolLatex(e.target.value)}
@@ -678,6 +695,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               />
               <input
                 type="text"
+                aria-label="New symbol units"
                 placeholder="Units/Domain"
                 value={newSymbolUnits}
                 onChange={(e) => setNewSymbolUnits(e.target.value)}
@@ -685,6 +703,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               />
               <input
                 type="text"
+                aria-label="New symbol meaning"
                 placeholder="Meaning..."
                 value={newSymbolMeaning}
                 onChange={(e) => setNewSymbolMeaning(e.target.value)}
@@ -692,6 +711,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               />
               <button
                 type="button"
+                aria-label="Add symbol"
                 disabled={!newSymbolLatex.trim() || !newSymbolMeaning.trim()}
                 onClick={() => {
                   onUpdateEquation(eq.id, {
@@ -715,26 +735,138 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             </div>
           </section>
 
-          {/* Derivations */}
+          {/* Editable Linked Derivations */}
           <section className="space-y-2 p-4">
-            <h3 className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
-              <GitBranch className="h-3.5 w-3.5 text-slate-400" />
-              <span>Derivations ({linkedDerivations.length})</span>
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                <GitBranch className="h-3.5 w-3.5 text-slate-400" />
+                <span>Derivations ({linkedDerivations.length})</span>
+              </h3>
+              {availableDerivations.length > 0 && (
+                <select
+                  aria-label="Link derivation to equation"
+                  value=""
+                  onChange={(e) => {
+                    if (!e.target.value) return;
+                    onUpdateEquation(eq.id, {
+                      derivationIds: [...eq.derivationIds, e.target.value],
+                    });
+                  }}
+                  className="max-w-[130px] rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                >
+                  <option value="">+ Link deriv...</option>
+                  {availableDerivations.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
             {linkedDerivations.length === 0 ? (
               <p className="text-xs text-slate-400">No linked derivations.</p>
             ) : (
-              linkedDerivations.map((d) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  onClick={() => onOpenTab('derivation', d.id, d.title)}
-                  className="flex w-full items-center justify-between rounded border border-slate-200/80 px-2.5 py-1.5 text-left text-xs hover:border-blue-400 dark:border-slate-800"
+              <div className="space-y-1.5">
+                {linkedDerivations.map((d) => (
+                  <div
+                    key={d.id}
+                    className="flex items-center justify-between gap-1.5 rounded border border-slate-200/80 px-2.5 py-1.5 text-xs dark:border-slate-800"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onOpenTab('derivation', d.id, d.title)}
+                      className="flex min-w-0 flex-1 items-center gap-1 text-left font-medium text-blue-600 hover:underline dark:text-blue-400"
+                    >
+                      <span className="truncate">{d.title}</span>
+                      <ArrowUpRight className="h-3 w-3 shrink-0" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Unlink derivation ${d.title}`}
+                      onClick={() =>
+                        onUpdateEquation(eq.id, {
+                          derivationIds: eq.derivationIds.filter((id) => id !== d.id),
+                        })
+                      }
+                      className="text-slate-400 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Editable Linked Concepts */}
+          <section className="space-y-2 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                <Sparkles className="h-3.5 w-3.5 text-slate-400" />
+                <span>Concepts ({linkedConcepts.length})</span>
+              </h3>
+              {availableConcepts.length > 0 && (
+                <select
+                  aria-label="Link concept to equation"
+                  value=""
+                  onChange={(e) => {
+                    if (!e.target.value) return;
+                    onUpdateEquation(eq.id, {
+                      conceptIds: [...eq.conceptIds, e.target.value],
+                    });
+                  }}
+                  className="max-w-[130px] rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 >
-                  <span className="truncate font-medium">{d.title}</span>
-                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                </button>
-              ))
+                  <option value="">+ Link concept...</option>
+                  {availableConcepts.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+            {linkedConcepts.length === 0 ? (
+              <p className="text-xs text-slate-400">No linked concepts.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {linkedConcepts.map((c) => (
+                  <div
+                    key={c.id}
+                    className="flex items-center justify-between gap-1.5 rounded border border-slate-200/80 px-2.5 py-1.5 text-xs dark:border-slate-800"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onSelectInspector({kind: 'concept', id: c.id})}
+                      className="truncate text-left font-medium text-blue-600 hover:underline dark:text-blue-400"
+                    >
+                      {c.title}
+                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        aria-label={`Open ${c.title} tab`}
+                        onClick={() => onOpenTab('concept', c.id, c.title)}
+                        className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                      >
+                        <ArrowUpRight className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Unlink concept ${c.title}`}
+                        onClick={() =>
+                          onUpdateEquation(eq.id, {
+                            conceptIds: eq.conceptIds.filter((id) => id !== c.id),
+                          })
+                        }
+                        className="text-slate-400 hover:text-rose-600"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             )}
           </section>
 
