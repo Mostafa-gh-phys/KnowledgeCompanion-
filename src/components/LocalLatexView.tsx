@@ -14,7 +14,7 @@ import {
   type LocalLatexCompileResult,
   type LocalLatexDetection,
 } from '../utils/remoteSync';
-import {KatexMath} from './MathRenderer';
+import {MathJaxMath} from './MathRenderer';
 
 interface LocalLatexViewProps {
   source: string;
@@ -37,7 +37,7 @@ function renderLatexInlineNodes(
         return <React.Fragment key={key}>{node.value}</React.Fragment>;
       case 'math':
         return (
-          <KatexMath
+          <MathJaxMath
             key={key}
             latex={node.latex}
             strictMode={strictMode}
@@ -194,7 +194,7 @@ function renderLatexBlocks(
             className="my-3 flex items-center justify-between gap-3 rounded-md border border-slate-200 bg-slate-50/80 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/60"
           >
             <div className="min-w-0 flex-1 overflow-x-auto">
-              <KatexMath latex={block.latex} displayMode strictMode={strictMode} />
+              <MathJaxMath latex={block.latex} displayMode strictMode={strictMode} />
             </div>
             {typeof block.eqNumber === 'number' && (
               <span className="shrink-0 font-mono text-xs text-slate-500 dark:text-slate-400">
@@ -274,7 +274,7 @@ function renderLatexBlocks(
         return (
           <blockquote
             key={key}
-            className="my-3 border-l-3 border-slate-400/70 pl-4 italic text-slate-600 dark:border-slate-600 dark:text-slate-300 space-y-1.5"
+            className="my-3 rounded-md border border-slate-200/90 bg-slate-50/75 px-4 py-2.5 italic text-slate-600 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-300 space-y-1.5"
           >
             {renderLatexBlocks(block.body, strictMode, `${key}-bq`)}
           </blockquote>

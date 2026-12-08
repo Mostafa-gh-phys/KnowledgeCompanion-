@@ -284,5 +284,52 @@ We compute \\textbf{bold} and $\\Tr(\\hat{U})$:
   assert.ok(tab && tab.type === 'tabular' && tab.rows.length === 2);
 });
 
+import {renderLatexToSvg} from './mathjaxRenderer';
+import {
+  computeTexDocumentStats,
+  extractCustomMacrosAsSnippets,
+  tokenizeLatexLine,
+} from './latexAutocomplete';
 
+test('MathJax 3 renders display, inline, and physics-package LaTeX expressions to SVG without errors', () => {
+  const resDisplay = renderLatexToSvg('\\frac{1}{\\pi \\hbar} \\sum_p T_p', true);
+  assert.equal(resDisplay.hasError, false);
+  assert.ok(resDisplay.html.includes('<mjx-container'));
+  assert.ok(resDisplay.html.includes('jax="SVG"'));
+  assert.ok(resDisplay.html.includes('display="true"'));
+
+  const resPhysics = renderLatexToSvg('\\dv{f}{x} + \\ket{\\psi}', false);
+  assert.equal(resPhysics.hasError, false);
+  assert.ok(resPhysics.html.includes('<svg'));
+});
+
+test('TeXcellent editor utilities extract custom macros, match environments, compute stats, and tokenize syntax', () => {
+  const src = [
+    '\\newcommand{\\Tr}{\\operatorname{Tr}}',
+    '\\section{Action Sum}',
+    '$$\\Tr K(T)$$',
+    '% trace comment',
+  ].join('\n');
+
+  const macros = extractCustomMacrosAsSnippets(src);
+  assert.equal(macros.length, 1);
+  assert.equal(macros[0].command, '\\Tr');
+
+  const envTrig = extractLatexTrigger('\\begin{eq', 9);
+  assert.deepEqual(envTrig, {query: '\\begin{eq', startIndex: 0});
+  const envMatches = filterLatexSnippets(envTrig!.query, 5, macros);
+  assert.equal(envMatches[0].command, '\\begin{equation}');
+
+  const stats = computeTexDocumentStats(src);
+  assert.equal(stats.lines, 4);
+  assert.equal(stats.macros, 1);
+  assert.equal(stats.equations, 1);
+  assert.equal(stats.headings.length, 1);
+  assert.equal(stats.headings[0].title, 'Action Sum');
+
+  const lineTokens = tokenizeLatexLine('\\begin{equation} $x$ % note');
+  assert.ok(lineTokens.some((t) => t.type === 'env' && t.text === '\\begin{equation}'));
+  assert.ok(lineTokens.some((t) => t.type === 'math' && t.text === '$'));
+  assert.ok(lineTokens.some((t) => t.type === 'comment' && t.text === '% note'));
+});
 

@@ -149,17 +149,19 @@ export default function App() {
   };
   const layout = activeProject.layout;
 
-  // Apply Day / Night theme variant + .dark class on <html>
+  // Apply Day / Night theme variant + .dark class + App Font on <html>
   useEffect(() => {
     const html = document.documentElement;
     const variant = rootStore.settings.themeVariant || 'day-clinical';
+    const appFont = rootStore.settings.appFont || 'modern-sans';
     html.setAttribute('data-theme', variant);
+    html.setAttribute('data-font', appFont);
     if (isNightTheme(variant) || rootStore.settings.theme === 'dark') {
       html.classList.add('dark');
     } else {
       html.classList.remove('dark');
     }
-  }, [rootStore.settings.theme, rootStore.settings.themeVariant]);
+  }, [rootStore.settings.theme, rootStore.settings.themeVariant, rootStore.settings.appFont]);
 
   // Persist RootWorkspaceStore to browser localStorage + Electron disk (if AppImage)
   useEffect(() => {
@@ -1185,6 +1187,7 @@ export default function App() {
       <TopToolbar
         theme={rootStore.settings.theme}
         themeVariant={rootStore.settings.themeVariant}
+        appFont={rootStore.settings.appFont || 'modern-sans'}
         sidebarOpen={sidebarOpen}
         inspectorOpen={inspectorOpen}
         canUndo={history.past.length > 0}
@@ -1200,6 +1203,7 @@ export default function App() {
         onUndo={handleUndo}
         onRedo={handleRedo}
         onSelectThemeVariant={handleSelectThemeVariant}
+        onSelectAppFont={(appFont) => updateSettings({appFont})}
         onSaveToDrive={handleSaveToDrive}
         onOpenSettings={() => openEntityTab('settings', 'settings', 'Settings')}
       />

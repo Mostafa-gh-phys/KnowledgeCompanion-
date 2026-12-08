@@ -12,7 +12,13 @@ export type NavSection =
   | 'review'
   | 'settings';
 
-export type DayThemeId = 'day-clinical' | 'day-paper' | 'day-nordic';
+export type DayThemeId =
+  | 'day-clinical'
+  | 'day-paper'
+  | 'day-nordic'
+  | 'day-ivory'
+  | 'day-sage'
+  | 'day-alabaster';
 export type NightThemeId = 'night-obsidian' | 'night-midnight' | 'night-graphite';
 export type ThemeVariantId = DayThemeId | NightThemeId;
 
@@ -25,9 +31,57 @@ export const THEME_OPTIONS: Array<{
   {id: 'day-clinical', label: 'Clinical Daylight', category: 'Day', swatch: '#fafbfd'},
   {id: 'day-paper', label: 'Archival Paper', category: 'Day', swatch: '#f6f4ef'},
   {id: 'day-nordic', label: 'Nordic Mist', category: 'Day', swatch: '#f2f6fa'},
+  {id: 'day-ivory', label: 'Solarized Ivory', category: 'Day', swatch: '#fdf6e3'},
+  {id: 'day-sage', label: 'Botanical Sage', category: 'Day', swatch: '#f3f7f4'},
+  {id: 'day-alabaster', label: 'Pure Alabaster', category: 'Day', swatch: '#ffffff'},
   {id: 'night-obsidian', label: 'Obsidian Slate', category: 'Night', swatch: '#0b0e14'},
   {id: 'night-midnight', label: 'Deep Midnight', category: 'Night', swatch: '#060a14'},
   {id: 'night-graphite', label: 'Graphite Studio', category: 'Night', swatch: '#111317'},
+];
+
+export type AppFontId =
+  | 'modern-sans'
+  | 'classic-times'
+  | 'editorial-lora'
+  | 'technical-plex'
+  | 'mono-studio';
+
+export const APP_FONT_OPTIONS: Array<{
+  id: AppFontId;
+  label: string;
+  sample: string;
+  stackPreview: string;
+}> = [
+  {
+    id: 'modern-sans',
+    label: 'Modern Sans (DM + Jakarta)',
+    sample: 'Aa',
+    stackPreview: "'DM Sans', system-ui, sans-serif",
+  },
+  {
+    id: 'classic-times',
+    label: 'Classic Serif (Times New Roman)',
+    sample: 'Aa',
+    stackPreview: "'Times New Roman', 'Source Serif 4', Georgia, serif",
+  },
+  {
+    id: 'editorial-lora',
+    label: 'Editorial Book (Lora)',
+    sample: 'Aa',
+    stackPreview: "'Lora', Georgia, serif",
+  },
+  {
+    id: 'technical-plex',
+    label: 'Technical Lab (IBM Plex Sans)',
+    sample: 'Aa',
+    stackPreview: "'IBM Plex Sans', system-ui, sans-serif",
+  },
+  {
+    id: 'mono-studio',
+    label: 'Monospace Studio (IBM Plex Mono)',
+    sample: 'Aa',
+    stackPreview: "'IBM Plex Mono', ui-monospace, monospace",
+  },
 ];
 
 export function isNightTheme(variant: ThemeVariantId): boolean {
@@ -367,12 +421,13 @@ export interface ZoteroConfig {
   lastSyncedAt?: string;
 }
 
-export type LatexEngineMode = 'markdown-katex' | 'local-latex';
+export type LatexEngineMode = 'markdown-mathjax' | 'markdown-katex' | 'local-latex';
 export type LocalLatexCompiler = 'auto' | 'pdflatex' | 'xelatex' | 'lualatex' | 'tectonic';
 
 export interface WorkspaceSettings {
   theme: 'light' | 'dark';
   themeVariant: ThemeVariantId;
+  appFont: AppFontId;
   editorFontSize: number;
   showLineNumbers: boolean;
   defaultPaperPattern: PaperPattern;

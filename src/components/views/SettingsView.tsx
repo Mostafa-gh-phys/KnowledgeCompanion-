@@ -15,7 +15,9 @@ import {
   Upload,
 } from 'lucide-react';
 import {
+  APP_FONT_OPTIONS,
   THEME_OPTIONS,
+  type AppFontId,
   type GitHubSyncConfig,
   type LatexEngineMode,
   type LocalLatexCompiler,
@@ -124,7 +126,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div>
               <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 <Sun className="h-3.5 w-3.5 text-amber-500" />
-                <span>Day Category</span>
+                <span>Day &amp; Light Themes ({dayThemes.length})</span>
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 {dayThemes.map((t) => {
@@ -157,7 +159,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div>
               <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 <Moon className="h-3.5 w-3.5 text-blue-400" />
-                <span>Night Category</span>
+                <span>Night Category ({nightThemes.length})</span>
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 {nightThemes.map((t) => {
@@ -181,6 +183,53 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         <span>{t.label}</span>
                       </span>
                       {active && <Check className="h-3.5 w-3.5 text-blue-500" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="border-t border-slate-100 pt-3 dark:border-slate-800/80">
+              <div className="mb-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                App Font Family
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {APP_FONT_OPTIONS.map((fontOpt) => {
+                  const active = (settings.appFont ?? 'modern-sans') === fontOpt.id;
+                  const parenIdx = fontOpt.label.indexOf(' (');
+                  const titlePart =
+                    parenIdx > -1 ? fontOpt.label.slice(0, parenIdx) : fontOpt.label;
+                  const subPart =
+                    parenIdx > -1 ? fontOpt.label.slice(parenIdx + 2, -1) : '';
+                  return (
+                    <button
+                      key={fontOpt.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onUpdateSettings({appFont: fontOpt.id as AppFontId})}
+                      className={`flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-xs transition-colors ${
+                        active
+                          ? 'border-blue-600 bg-blue-50/60 font-semibold text-slate-900 dark:border-blue-500 dark:bg-blue-950/35 dark:text-white'
+                          : 'border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800/50'
+                      }`}
+                    >
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          style={{fontFamily: fontOpt.stackPreview}}
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-slate-200 bg-white text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                        >
+                          {fontOpt.sample}
+                        </span>
+                        <span style={{fontFamily: fontOpt.stackPreview}} className="min-w-0 leading-tight">
+                          <span className="block text-slate-900 dark:text-slate-100">{titlePart}</span>
+                          {subPart && (
+                            <span className="block text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                              {subPart}
+                            </span>
+                          )}
+                        </span>
+                      </span>
+                      {active && <Check className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />}
                     </button>
                   );
                 })}
@@ -282,7 +331,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </h3>
             </div>
             <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
-              {settings.latexEngine === 'local-latex' ? 'Local LaTeX Engine' : 'Markdown + KaTeX'}
+              {settings.latexEngine === 'local-latex' ? 'Local LaTeX Engine' : 'Markdown + MathJax 3'}
             </span>
           </div>
 
@@ -290,9 +339,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             {(
               [
                 {
-                  id: 'markdown-katex' as LatexEngineMode,
-                  title: 'Current Markdown + KaTeX Renderer',
-                  desc: 'Full GFM Markdown (tables, code blocks, task lists, quotes) with fast inline & display KaTeX.',
+                  id: 'markdown-mathjax' as LatexEngineMode,
+                  title: 'Markdown + MathJax 3 Renderer',
+                  desc: 'Full GFM Markdown (tables, code blocks, task lists, quotes) with MathJax 3 SVG typesetting (AMS, physics, braket, cancel).',
                 },
                 {
                   id: 'local-latex' as LatexEngineMode,
@@ -301,7 +350,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 },
               ] as const
             ).map((opt) => {
-              const active = settings.latexEngine === opt.id;
+              const active =
+                opt.id === 'local-latex'
+                  ? settings.latexEngine === 'local-latex'
+                  : settings.latexEngine !== 'local-latex';
               return (
                 <button
                   key={opt.id}
@@ -354,11 +406,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             <div className="flex items-center justify-between gap-3">
               <span className="text-xs font-medium text-slate-900 dark:text-slate-100">
-                KaTeX Strict Mode
+                MathJax 3 Strict Undefined-Macro Mode
               </span>
               <input
                 type="checkbox"
-                aria-label="Enable KaTeX strict mode"
+                aria-label="Enable MathJax 3 strict mode"
                 checked={settings.katexStrictMode}
                 onChange={(e) => onUpdateSettings({katexStrictMode: e.target.checked})}
                 className="h-4 w-4 accent-blue-600"

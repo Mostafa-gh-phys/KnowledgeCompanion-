@@ -1,7 +1,8 @@
-import React, {useEffect, useRef, useState} from 'react';
-import {KatexMath} from './MathRenderer';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {MathJaxMath} from './MathRenderer';
 import {
   applyLatexSnippet,
+  extractCustomMacrosAsSnippets,
   extractLatexTrigger,
   filterLatexSnippets,
   tryAutoPairLatexDelimiter,
@@ -27,7 +28,20 @@ interface LatexAutocompleteFieldProps {
   wrapperClassName?: string;
   /** Where to anchor the autocomplete dropdown */
   popupPlacement?: 'below' | 'inside-bottom';
+  /** Show compact TeXcellent quick-symbol bar above textarea */
+  showQuickBar?: boolean;
 }
+
+const QUICK_MATH_INSERTS = [
+  {label: '\\frac', template: '\\frac{|$0|}{}'},
+  {label: '\\sum', template: '\\sum_{|$0|}^{\\infty}'},
+  {label: '\\int', template: '\\int_{|$0|}^{} '},
+  {label: '\\sqrt', template: '\\sqrt{|$0|}'},
+  {label: '\\partial', template: '\\partial '},
+  {label: '\\hbar', template: '\\hbar'},
+  {label: '\\bra\\ket', template: '\\langle |$0| | \\rangle'},
+  {label: '\\exp', template: '\\exp\\left( |$0| \\right)'},
+];
 
 export const LatexAutocompleteField: React.FC<LatexAutocompleteFieldProps> = ({
   id,
@@ -44,6 +58,7 @@ export const LatexAutocompleteField: React.FC<LatexAutocompleteFieldProps> = ({
   showHint = false,
   wrapperClassName = 'relative w-full',
   popupPlacement = 'below',
+  showQuickBar = true,
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [cursorPos, setCursorPos] = useState<number>(0);
@@ -51,11 +66,13 @@ export const LatexAutocompleteField: React.FC<LatexAutocompleteFieldProps> = ({
   const [activeIndex, setActiveIndex] = useState<number>(0);
   const [isFocused, setIsFocused] = useState<boolean>(false);
 
+  const customMacros = useMemo(() => extractCustomMacrosAsSnippets(value), [value]);
+
   const trigger = isFocused ? extractLatexTrigger(value, cursorPos) : null;
   const triggerKey = trigger ? `${trigger.startIndex}:${trigger.query}` : null;
   const suggestions =
     trigger && triggerKey !== dismissedAtTrigger
-      ? filterLatexSnippets(trigger.query, 8)
+      ? filterLatexSnippets(trigger.query, 9, customMacros)
       : [];
   const isOpen = suggestions.length > 0;
 
@@ -72,6 +89,19 @@ export const LatexAutocompleteField: React.FC<LatexAutocompleteFieldProps> = ({
         setCursorPos(pos);
       }
     });
+  };
+
+  const insertQuickSnippet = (template: string) => {
+    const el = textareaRef.current;
+    const start = el?.selectionStart ?? value.length;
+    const end = el?.selectionEnd ?? start;
+    const selected = value.slice(start, end);
+    const marker = '|$0|';
+    const markerIdx = template.indexOf(marker);
+    const clean = markerIdx >= 0 ? template.replace(marker, selected) : template;
+    const nextPos = markerIdx >= 0 ? start + markerIdx + selected.length : start + clean.length;
+    onChange(value.slice(0, start) + clean + value.slice(end));
+    setCursorAfterRender(nextPos);
   };
 
   const acceptSuggestion = (snippet: LatexSnippet) => {
@@ -136,6 +166,24 @@ export const LatexAutocompleteField: React.FC<LatexAutocompleteFieldProps> = ({
 
   return (
     <div className={wrapperClassName}>
+      {showQuickBar && (
+        <div className="mb-1.5 flex flex-wrap items-center gap-1">
+          {QUICK_MATH_INSERTS.map((q) => (
+            <button
+              key={q.label}
+              type="button"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                insertQuickSnippet(q.template);
+              }}
+              className="rounded border border-slate-200 bg-theme-surface px-1.5 py-0.5 font-mono text-[10px] text-slate-600 hover:border-blue-400 hover:text-blue-700 dark:border-slate-700 dark:text-slate-300 dark:hover:border-blue-500"
+            >
+              {q.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       <textarea
         ref={textareaRef}
         id={id}
@@ -152,7 +200,6 @@ export const LatexAutocompleteField: React.FC<LatexAutocompleteFieldProps> = ({
           setCursorPos(e.currentTarget.selectionStart ?? value.length);
         }}
         onBlur={() => {
-          // Delay closing slightly so mousedown on popup item resolves first
           setTimeout(() => setIsFocused(false), 120);
         }}
         onClick={syncCursor}
@@ -195,7 +242,7 @@ export const LatexAutocompleteField: React.FC<LatexAutocompleteFieldProps> = ({
             const active = idx === activeIndex;
             return (
               <button
-                key={item.command}
+                key={`${item.category}-${item.command}`}
                 type="button"
                 role="option"
                 aria-selected={active}
@@ -211,8 +258,8 @@ export const LatexAutocompleteField: React.FC<LatexAutocompleteFieldProps> = ({
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex h-6 w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-100/80 px-1 text-[11px] text-slate-900 dark:bg-slate-800 dark:text-slate-100">
-                    <KatexMath latex={item.previewLatex} strictMode={strictMode} />
+                  <span className="flex h-6 w-11 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-100/80 px-1 text-[11px] text-slate-900 dark:bg-slate-800 dark:text-slate-100">
+                    <MathJaxMath latex={item.previewLatex} strictMode={strictMode} />
                   </span>
                   <div className="min-w-0">
                     <div className="truncate font-mono text-[11px] font-semibold">
@@ -223,7 +270,7 @@ export const LatexAutocompleteField: React.FC<LatexAutocompleteFieldProps> = ({
                     </div>
                   </div>
                 </div>
-                <span className="shrink-0 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-400 dark:border-slate-700 dark:text-slate-500">
+                <span className="shrink-0 font-mono text-[10px] text-slate-400 dark:text-slate-500">
                   {item.category}
                 </span>
               </button>

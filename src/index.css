@@ -29,6 +29,58 @@
     --app-accent: #0284c7;
   }
 
+  html[data-theme='day-ivory'] {
+    --app-canvas: #fdf6e3;
+    --app-surface: #fffdf6;
+    --app-sidebar: #f5edd6;
+    --app-accent: #b45309;
+  }
+
+  html[data-theme='day-sage'] {
+    --app-canvas: #f3f7f4;
+    --app-surface: #fbfdfb;
+    --app-sidebar: #e8f0ea;
+    --app-accent: #059669;
+  }
+
+  html[data-theme='day-alabaster'] {
+    --app-canvas: #ffffff;
+    --app-surface: #f8fafc;
+    --app-sidebar: #f1f5f9;
+    --app-accent: #4f46e5;
+  }
+
+  /* App Font Variants */
+  html[data-font='modern-sans'] {
+    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-serif: 'Source Serif 4', Georgia, serif;
+  }
+
+  html[data-font='classic-times'] {
+    --font-display: 'Times New Roman', 'Source Serif 4', Georgia, serif;
+    --font-sans: 'Times New Roman', 'Source Serif 4', Georgia, serif;
+    --font-serif: 'Times New Roman', 'Source Serif 4', Georgia, serif;
+  }
+
+  html[data-font='editorial-lora'] {
+    --font-display: 'Playfair Display', 'Lora', Georgia, serif;
+    --font-sans: 'Lora', Georgia, serif;
+    --font-serif: 'Lora', Georgia, serif;
+  }
+
+  html[data-font='technical-plex'] {
+    --font-display: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+    --font-sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+    --font-serif: 'Source Serif 4', Georgia, serif;
+  }
+
+  html[data-font='mono-studio'] {
+    --font-display: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+    --font-sans: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+    --font-serif: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
   html.dark,
   html[data-theme='night-obsidian'] {
     --app-canvas: #0b0e14;
@@ -125,14 +177,26 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   background: rgba(100, 116, 139, 0.65);
 }
 
-/* KaTeX display math overflow protection */
-.katex-display {
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding: 0.25rem 0;
-  margin: 0.4rem 0 !important;
+/* MathJax 3 SVG display & inline alignment */
+mjx-container[jax="SVG"] {
+  display: inline-block;
+  max-width: 100%;
+  line-height: 1;
 }
 
-.katex-display > .katex {
-  font-size: 1.04em;
+mjx-container[jax="SVG"][display="true"] {
+  display: block;
+  max-width: 100%;
+  text-align: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.3rem 0;
+  margin: 0.4rem 0;
+}
+
+mjx-container[jax="SVG"] > svg {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
 }

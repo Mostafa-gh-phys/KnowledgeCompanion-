@@ -24,7 +24,7 @@ import {LocalLatexView} from '../LocalLatexView';
 import {extractConceptMentions} from '../../utils/importParsers';
 import {EntitySwitcher} from '../EntitySwitcher';
 import {LabelChipsEditor} from '../LabelChipsEditor';
-import {LatexAutocompleteField} from '../LatexAutocompleteField';
+import {TexcellentEditor} from '../TexcellentEditor';
 
 interface TypedNotebookViewProps {
   notebook: TypedNotebook;
@@ -165,15 +165,15 @@ export const TypedNotebookView: React.FC<TypedNotebookViewProps> = ({
             >
               <button
                 type="button"
-                onClick={() => onUpdateSettings({latexEngine: 'markdown-katex'})}
-                title="Use built-in GFM Markdown + KaTeX renderer"
+                onClick={() => onUpdateSettings({latexEngine: 'markdown-mathjax'})}
+                title="Use built-in GFM Markdown + MathJax 3 renderer"
                 className={`rounded px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${
-                  data.settings.latexEngine === 'markdown-katex'
+                  data.settings.latexEngine !== 'local-latex'
                     ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
                     : 'text-slate-500 hover:text-slate-900 dark:text-slate-400'
                 }`}
               >
-                MD + KaTeX
+                MD + MathJax 3
               </button>
               <button
                 type="button"
@@ -438,23 +438,23 @@ export const TypedNotebookView: React.FC<TypedNotebookViewProps> = ({
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {(viewMode === 'edit' || viewMode === 'split') && (
           <div
-            className={`flex flex-col ${
+            className={`flex min-h-0 flex-col ${
               viewMode === 'split'
                 ? 'w-1/2 border-r border-slate-200 dark:border-slate-800'
                 : 'w-full'
             }`}
           >
-            <LatexAutocompleteField
+            <TexcellentEditor
               ariaLabel="Typed notebook Markdown and LaTeX source"
               value={notebook.content}
               onChange={(nextContent) => onUpdateNotebook(notebook.id, {content: nextContent})}
-              style={{fontSize: `${data.settings.editorFontSize}px`}}
+              fontSize={data.settings.editorFontSize}
+              showLineNumbers={data.settings.showLineNumbers}
+              onToggleLineNumbers={() =>
+                onUpdateSettings({showLineNumbers: !data.settings.showLineNumbers})
+              }
               strictMode={data.settings.katexStrictMode}
-              enableAutoPair={false}
-              wrapperClassName="relative h-full w-full"
-              popupPlacement="inside-bottom"
-              className="h-full w-full resize-none bg-theme-canvas p-5 font-mono leading-relaxed text-slate-800 focus:outline-none dark:text-slate-200"
-              spellCheck={false}
+              isLatexMode={data.settings.latexEngine === 'local-latex'}
             />
           </div>
         )}

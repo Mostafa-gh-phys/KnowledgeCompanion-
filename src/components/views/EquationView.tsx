@@ -7,7 +7,7 @@ import type {
   WorkspaceSettings,
   WorkspaceTabKind,
 } from '../../types/workspace';
-import {KatexMath} from '../MathRenderer';
+import {MathJaxMath} from '../MathRenderer';
 import {LocalLatexView} from '../LocalLatexView';
 import {EntitySwitcher} from '../EntitySwitcher';
 import {LatexAutocompleteField} from '../LatexAutocompleteField';
@@ -100,14 +100,14 @@ export const EquationView: React.FC<EquationViewProps> = ({
             >
               <button
                 type="button"
-                onClick={() => onUpdateSettings({latexEngine: 'markdown-katex'})}
+                onClick={() => onUpdateSettings({latexEngine: 'markdown-mathjax'})}
                 className={`rounded px-2 py-0.5 text-[11px] font-medium ${
-                  data.settings.latexEngine === 'markdown-katex'
+                  data.settings.latexEngine !== 'local-latex'
                     ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
                     : 'text-slate-500 hover:text-slate-900 dark:text-slate-400'
                 }`}
               >
-                MD + KaTeX
+                MD + MathJax 3
               </button>
               <button
                 type="button"
@@ -132,7 +132,7 @@ export const EquationView: React.FC<EquationViewProps> = ({
               isMathOnly
             />
           ) : (
-            <KatexMath
+            <MathJaxMath
               latex={equation.latex}
               displayMode
               strictMode={data.settings.katexStrictMode}
@@ -193,7 +193,7 @@ export const EquationView: React.FC<EquationViewProps> = ({
                   {equation.symbols.map((s, idx) => (
                     <tr key={idx}>
                       <td className="px-3.5 py-2.5 font-medium text-slate-900 dark:text-slate-100">
-                        <KatexMath latex={s.symbol} strictMode={data.settings.katexStrictMode} />
+                        <MathJaxMath latex={s.symbol} strictMode={data.settings.katexStrictMode} />
                       </td>
                       <td className="px-3.5 py-2.5 text-slate-700 dark:text-slate-200">
                         {s.meaning}

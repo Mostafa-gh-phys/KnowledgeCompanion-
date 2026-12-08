@@ -1,5 +1,4 @@
-import React from 'react';
-import katex from 'katex';
+import React, {useEffect} from 'react';
 import type {Token, Tokens} from 'marked';
 import {
   isSafeMarkdownUrl,
@@ -8,34 +7,49 @@ import {
   splitPlaceholders,
   type ProtectedMathEntry,
 } from '../utils/markdownMath';
+import {getMathJaxStyleSheet, renderLatexToSvg} from '../utils/mathjaxRenderer';
 
-interface KatexBlockProps {
+let mathJaxCssInjected = false;
+
+function ensureMathJaxStyles(): void {
+  if (mathJaxCssInjected || typeof document === 'undefined') return;
+  const existing = document.getElementById('learningcompass-mathjax-svg-css');
+  if (existing) {
+    mathJaxCssInjected = true;
+    return;
+  }
+  const css = getMathJaxStyleSheet();
+  if (!css) return;
+  const styleEl = document.createElement('style');
+  styleEl.id = 'learningcompass-mathjax-svg-css';
+  styleEl.textContent = css;
+  document.head.appendChild(styleEl);
+  mathJaxCssInjected = true;
+}
+
+interface MathJaxBlockProps {
   latex: string;
   displayMode?: boolean;
   strictMode?: boolean;
   className?: string;
 }
 
-export const KatexMath: React.FC<KatexBlockProps> = ({
+export const MathJaxMath: React.FC<MathJaxBlockProps> = ({
   latex,
   displayMode = false,
   strictMode = false,
   className = '',
 }) => {
-  const html = React.useMemo(() => {
-    try {
-      return katex.renderToString(latex || '\\;', {
-        displayMode,
-        throwOnError: false,
-        strict: strictMode ? 'warn' : 'ignore',
-        trust: false,
-      });
-    } catch {
-      return '';
-    }
-  }, [latex, displayMode, strictMode]);
+  useEffect(() => {
+    ensureMathJaxStyles();
+  }, []);
 
-  if (!html) {
+  const rendered = React.useMemo(
+    () => renderLatexToSvg(latex, displayMode, strictMode),
+    [latex, displayMode, strictMode]
+  );
+
+  if (!rendered.html) {
     return (
       <code className={`font-mono text-xs text-rose-600 dark:text-rose-400 ${className}`}>
         {latex}
@@ -45,11 +59,17 @@ export const KatexMath: React.FC<KatexBlockProps> = ({
 
   return (
     <span
-      className={`${displayMode ? 'block overflow-x-auto py-1' : 'inline align-baseline'} ${className}`}
-      dangerouslySetInnerHTML={{__html: html}}
+      data-math-engine="mathjax3"
+      className={`${
+        displayMode ? 'block overflow-x-auto py-1' : 'inline align-baseline'
+      } ${className}`}
+      dangerouslySetInnerHTML={{__html: rendered.html}}
     />
   );
 };
+
+// Compatibility alias for existing internal callers
+export const KatexMath = MathJaxMath;
 
 interface MarkdownMathViewProps {
   content: string;
@@ -82,7 +102,7 @@ function renderInlineTokens(
           parts.forEach((part, pIdx) => {
             if (part.type === 'math') {
               out.push(
-                <KatexMath
+                <MathJaxMath
                   key={`${key}-m-${pIdx}`}
                   latex={part.entry.latex}
                   displayMode={part.entry.displayMode}
@@ -174,6 +194,7 @@ function renderInlineTokens(
               src={imgTok.href}
               alt={imgTok.text}
               title={imgTok.title ?? undefined}
+              referrerPolicy="no-referrer"
               className="my-2 max-w-full rounded-md border border-slate-200 dark:border-slate-700"
             />
           );
@@ -190,7 +211,7 @@ function renderInlineTokens(
           parts.forEach((part, pIdx) => {
             if (part.type === 'math') {
               out.push(
-                <KatexMath
+                <MathJaxMath
                   key={`${key}-rawm-${pIdx}`}
                   latex={part.entry.latex}
                   displayMode={part.entry.displayMode}
@@ -226,7 +247,6 @@ function renderBlockTokens(
   tokens.forEach((tok, idx) => {
     const key = `${keyPrefix}-${idx}`;
 
-    // Standalone display math block
     const blockMath = isSingleBlockMathToken(tok, mathMap);
     if (blockMath) {
       elements.push(
@@ -234,7 +254,7 @@ function renderBlockTokens(
           key={key}
           className="my-3 rounded-md border border-slate-200 bg-slate-50/80 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/60"
         >
-          <KatexMath latex={blockMath.latex} displayMode strictMode={strictMode} />
+          <MathJaxMath latex={blockMath.latex} displayMode strictMode={strictMode} />
         </div>
       );
       return;
@@ -391,7 +411,7 @@ function renderBlockTokens(
         elements.push(
           <blockquote
             key={key}
-            className="my-3 border-l-3 border-blue-500/70 bg-slate-50/70 px-4 py-2.5 text-slate-600 italic dark:border-blue-400/60 dark:bg-slate-900/50 dark:text-slate-300 space-y-1.5 rounded-r-md"
+            className="my-3 rounded-md border border-slate-200/90 bg-slate-50/75 px-4 py-2.5 italic text-slate-600 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-300 space-y-1.5"
           >
             {renderBlockTokens(bqTok.tokens, mathMap, strictMode, key)}
           </blockquote>
@@ -407,7 +427,7 @@ function renderBlockTokens(
             className="my-3 overflow-hidden rounded-lg border border-slate-200 bg-slate-900 text-slate-100 dark:border-slate-800 dark:bg-slate-950"
           >
             {codeTok.lang && (
-              <div className="border-b border-slate-800 px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-slate-400">
+              <div className="border-b border-slate-800 px-3 py-1 font-mono text-[10px] tracking-wider text-slate-400">
                 {codeTok.lang}
               </div>
             )}
@@ -440,7 +460,7 @@ function renderBlockTokens(
             <div key={key}>
               {parts.map((part, pIdx) =>
                 part.type === 'math' ? (
-                  <KatexMath
+                  <MathJaxMath
                     key={`${key}-m-${pIdx}`}
                     latex={part.entry.latex}
                     displayMode={part.entry.displayMode}
@@ -477,6 +497,7 @@ export const MarkdownMathView: React.FC<MarkdownMathViewProps> = ({
 
   return (
     <div
+      data-markdown-renderer="gfm-mathjax3"
       className="space-y-2.5 leading-relaxed text-slate-700 dark:text-slate-300"
       style={{fontSize: `${fontSize}px`}}
     >

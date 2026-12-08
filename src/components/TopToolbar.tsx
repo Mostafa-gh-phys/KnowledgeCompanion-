@@ -26,7 +26,9 @@ import {
   Upload,
 } from 'lucide-react';
 import {
+  APP_FONT_OPTIONS,
   THEME_OPTIONS,
+  type AppFontId,
   type ThemeVariantId,
 } from '../types/workspace';
 import {isElectronApp} from '../utils/remoteSync';
@@ -46,6 +48,7 @@ export type NewItemKind =
 interface TopToolbarProps {
   theme: 'light' | 'dark';
   themeVariant: ThemeVariantId;
+  appFont: AppFontId;
   sidebarOpen: boolean;
   inspectorOpen: boolean;
   canUndo: boolean;
@@ -61,6 +64,7 @@ interface TopToolbarProps {
   onUndo: () => void;
   onRedo: () => void;
   onSelectThemeVariant: (variant: ThemeVariantId) => void;
+  onSelectAppFont: (font: AppFontId) => void;
   onSaveToDrive: () => void;
   onOpenSettings: () => void;
 }
@@ -68,6 +72,7 @@ interface TopToolbarProps {
 export const TopToolbar: React.FC<TopToolbarProps> = ({
   theme,
   themeVariant,
+  appFont,
   sidebarOpen,
   inspectorOpen,
   canUndo,
@@ -83,6 +88,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
   onUndo,
   onRedo,
   onSelectThemeVariant,
+  onSelectAppFont,
   onSaveToDrive,
   onOpenSettings,
 }) => {
@@ -344,8 +350,10 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
           </button>
 
           {themeMenuOpen && (
-            <div className="absolute right-0 top-10 z-50 w-52 rounded-lg border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
-              <div className="px-2 py-1 text-[10px] font-semibold text-slate-400">Day Themes</div>
+            <div className="absolute right-0 top-10 z-50 w-64 rounded-lg border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+              <div className="px-2 py-1 text-[10px] font-semibold text-slate-400">
+                Day &amp; Light Themes
+              </div>
               {dayThemes.map((t) => (
                 <button
                   key={t.id}
@@ -387,6 +395,24 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
                     <span>{t.label}</span>
                   </span>
                   {themeVariant === t.id && <Check className="h-3.5 w-3.5 text-blue-500" />}
+                </button>
+              ))}
+
+              <div className="my-1 border-t border-slate-200 dark:border-slate-800" />
+              <div className="px-2 py-1 text-[10px] font-semibold text-slate-400">App Font</div>
+              {APP_FONT_OPTIONS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectAppFont(f.id);
+                    setThemeMenuOpen(false);
+                  }}
+                  style={{fontFamily: f.stackPreview}}
+                  className="flex w-full items-center justify-between rounded px-2 py-1 text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  <span className="truncate">{f.label}</span>
+                  {appFont === f.id && <Check className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />}
                 </button>
               ))}
             </div>
