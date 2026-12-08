@@ -214,4 +214,75 @@ test('LaTeX autocomplete extracts triggers, ranks matches, inserts snippets with
   assert.deepEqual(paired, {nextValue: 'x_{}', nextCursorPos: 3});
 });
 
+import {isSafeMarkdownUrl, parseMarkdownWithMath} from './markdownMath';
+import {parseLatexDocument} from './latexDocumentParser';
+
+test('GFM Markdown parser supports tables with inline math, code fences, task lists, and safe URLs', () => {
+  const md = [
+    '| Symbol | Value |',
+    '| :--- | ---: |',
+    '| $\\hbar_0$ | $a_1 * b_2$ |',
+    '',
+    '```bash',
+    'echo $HOME',
+    '```',
+    '',
+    '- [x] Done task',
+    '- [ ] Open task',
+  ].join('\n');
+
+  const {tokens, mathMap} = parseMarkdownWithMath(md);
+  const tableTok = tokens.find((t) => t.type === 'table');
+  assert.ok(tableTok && tableTok.type === 'table');
+  assert.equal(tableTok.header.length, 2);
+  assert.equal(tableTok.rows.length, 1);
+  // Underscores and asterisks inside math must be preserved cleanly in mathMap
+  const entries = Array.from(mathMap.values());
+  assert.ok(entries.some((e) => e.latex === '\\hbar_0'));
+  assert.ok(entries.some((e) => e.latex === 'a_1 * b_2'));
+  // $HOME inside code fence must NOT be captured as math
+  assert.ok(!entries.some((e) => e.latex.includes('HOME')));
+
+  const listTok = tokens.find((t) => t.type === 'list');
+  assert.ok(listTok && listTok.type === 'list');
+  assert.equal(listTok.items[0].task, true);
+  assert.equal(listTok.items[0].checked, true);
+  assert.equal(listTok.items[1].checked, false);
+
+  assert.equal(isSafeMarkdownUrl('https://arxiv.org/abs/2401.00001'), true);
+  assert.equal(isSafeMarkdownUrl('javascript:alert(1)'), false);
+});
+
+test('Local LaTeX document parser expands macros and parses sections, equations, and tabular tables', () => {
+  const tex = `
+% Comment ignored
+\\newcommand{\\Tr}{\\operatorname{Tr}}
+\\title{Semiclassical Trace}
+\\maketitle
+\\section{Introduction}
+We compute \\textbf{bold} and $\\Tr(\\hat{U})$:
+\\begin{equation}
+  d(E) = -\\frac{1}{\\pi} \\Im \\Tr G^+(E)
+\\end{equation}
+\\begin{tabular}{|l|r|}
+  \\hline
+  Symbol & Units \\\\
+  \\hline
+  $T_p$ & s \\\\
+  \\hline
+\\end{tabular}
+`;
+
+  const doc = parseLatexDocument(tex);
+  assert.equal(doc.macrosCount, 1);
+  assert.ok(doc.blocks.some((b) => b.type === 'titleblock' && b.title === 'Semiclassical Trace'));
+  const sec = doc.blocks.find((b) => b.type === 'heading');
+  assert.ok(sec && sec.type === 'heading' && sec.numberLabel === '1');
+  const eq = doc.blocks.find((b) => b.type === 'display-math');
+  assert.ok(eq && eq.type === 'display-math' && eq.latex.includes('\\operatorname{Tr}'));
+  const tab = doc.blocks.find((b) => b.type === 'tabular');
+  assert.ok(tab && tab.type === 'tabular' && tab.rows.length === 2);
+});
+
+
 

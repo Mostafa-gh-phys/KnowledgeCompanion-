@@ -16,9 +16,11 @@ import type {
   InspectorTarget,
   TypedNotebook,
   WorkspaceData,
+  WorkspaceSettings,
   WorkspaceTabKind,
 } from '../../types/workspace';
 import {MarkdownMathView} from '../MathRenderer';
+import {LocalLatexView} from '../LocalLatexView';
 import {extractConceptMentions} from '../../utils/importParsers';
 import {EntitySwitcher} from '../EntitySwitcher';
 import {LabelChipsEditor} from '../LabelChipsEditor';
@@ -28,6 +30,7 @@ interface TypedNotebookViewProps {
   notebook: TypedNotebook;
   data: WorkspaceData;
   onUpdateNotebook: (id: string, patch: Partial<TypedNotebook>) => void;
+  onUpdateSettings: (patch: Partial<WorkspaceSettings>) => void;
   onSelectInspector: (target: InspectorTarget) => void;
   onGenerateMapFromNotebook: (notebook: TypedNotebook) => void;
   onCreateConceptFromLabel: (label: string, notebookId: string) => void;
@@ -40,6 +43,7 @@ export const TypedNotebookView: React.FC<TypedNotebookViewProps> = ({
   notebook,
   data,
   onUpdateNotebook,
+  onUpdateSettings,
   onSelectInspector,
   onGenerateMapFromNotebook,
   onCreateConceptFromLabel,
@@ -153,6 +157,37 @@ export const TypedNotebookView: React.FC<TypedNotebookViewProps> = ({
               <Sigma className="h-3.5 w-3.5" />
               <span>Insert LaTeX</span>
             </button>
+
+            <div
+              role="group"
+              aria-label="Rendering engine"
+              className="flex items-center rounded-md border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-900"
+            >
+              <button
+                type="button"
+                onClick={() => onUpdateSettings({latexEngine: 'markdown-katex'})}
+                title="Use built-in GFM Markdown + KaTeX renderer"
+                className={`rounded px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${
+                  data.settings.latexEngine === 'markdown-katex'
+                    ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
+                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400'
+                }`}
+              >
+                MD + KaTeX
+              </button>
+              <button
+                type="button"
+                onClick={() => onUpdateSettings({latexEngine: 'local-latex'})}
+                title="Use Local LaTeX Engine for LaTeX documents & formulas"
+                className={`rounded px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${
+                  data.settings.latexEngine === 'local-latex'
+                    ? 'bg-white text-blue-600 shadow-xs dark:bg-slate-800 dark:text-blue-400'
+                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400'
+                }`}
+              >
+                Local LaTeX
+              </button>
+            </div>
 
             <div className="flex items-center rounded-md bg-slate-100 p-0.5 dark:bg-slate-900">
               <button
@@ -430,11 +465,21 @@ export const TypedNotebookView: React.FC<TypedNotebookViewProps> = ({
               viewMode === 'split' ? 'w-1/2' : 'mx-auto w-full max-w-3xl'
             }`}
           >
-            <MarkdownMathView
-              content={notebook.content}
-              fontSize={data.settings.editorFontSize + 1}
-              strictMode={data.settings.katexStrictMode}
-            />
+            {data.settings.latexEngine === 'local-latex' ? (
+              <LocalLatexView
+                source={notebook.content}
+                fontSize={data.settings.editorFontSize + 1}
+                strictMode={data.settings.katexStrictMode}
+                compiler={data.settings.localLatexCompiler}
+                preamble={data.settings.localLatexPreamble}
+              />
+            ) : (
+              <MarkdownMathView
+                content={notebook.content}
+                fontSize={data.settings.editorFontSize + 1}
+                strictMode={data.settings.katexStrictMode}
+              />
+            )}
           </div>
         )}
       </div>

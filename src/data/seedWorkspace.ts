@@ -573,10 +573,20 @@ $$\\sum_{p} |A_p|^2 \\delta(T - T_p) \\sim \\frac{T}{2\\pi \\hbar^2}$$
 
 This yields the linear ramp $K(\\tau) \\approx 2\\tau$ (with time-reversal symmetry), matching the small-$\\tau$ expansion of the **GOE** form factor!
 
-## 3. Study Checklist
-- Verify Maslov index sign convention along conjugate points in 2D billiards.
-- Cross-check unfolded spacing $s_n = \\bar{N}(E_{n+1}) - \\bar{N}(E_n)$ against Eq. (4).
-- Compare Berry–Tabor Poisson curve $P(s) = e^{-s}$ vs. Sinai billiard histogram.`,
+## 3. Random Matrix Universality Summary
+
+| Ensemble | Time-Reversal | Small-$\\tau$ Form Factor | Level Spacing $P(s)$ |
+| :--- | :---: | :--- | :--- |
+| **GOE** ($\\beta=1$) | Preserved | $K(\\tau) \\approx 2\\tau$ | $\\frac{\\pi}{2} s e^{-\\pi s^2/4}$ |
+| **GUE** ($\\beta=2$) | Broken | $K(\\tau) \\approx \\tau$ | $\\frac{32}{\\pi^2} s^2 e^{-4s^2/\\pi}$ |
+| **Poisson** | Integrable | $K(\\tau) = 1$ | $e^{-s}$ |
+
+> Note: Berry's diagonal approximation breaks down near the Heisenberg time $\\tau = 1$ where off-diagonal action correlations restore unitarity.
+
+## 4. Study Checklist
+- [x] Verify Maslov index sign convention along conjugate points in 2D billiards.
+- [ ] Cross-check unfolded spacing $s_n = \\bar{N}(E_{n+1}) - \\bar{N}(E_n)$ against Eq. (4).
+- [ ] Compare Berry–Tabor Poisson curve $P(s) = e^{-s}$ vs. Sinai billiard histogram.`,
       updatedAt: '2026-11-26T10:45:00.000Z',
     },
     {
@@ -852,6 +862,9 @@ $$t_E \\approx \\frac{1}{\\lambda_{\\max}} \\ln\\left(\\frac{S_0}{\\hbar}\\right
     defaultPaperSize: 'a4-portrait',
     autoSaveEnabled: true,
     katexStrictMode: false,
+    latexEngine: 'markdown-katex',
+    localLatexCompiler: 'auto',
+    localLatexPreamble: '\\usepackage{amsmath,amssymb,amsfonts,physics}',
   },
 };
 

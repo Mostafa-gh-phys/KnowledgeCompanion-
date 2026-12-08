@@ -1081,6 +1081,7 @@ export default function App() {
             equation={eq}
             data={data}
             onUpdateEquation={updateEquation}
+            onUpdateSettings={updateSettings}
             onSelectInspector={(t) => setLayout((p) => ({...p, inspectorTarget: t}))}
             onOpenInspector={() => setInspectorOpen(true)}
             onOpenTab={openEntityTab}
@@ -1095,6 +1096,7 @@ export default function App() {
             notebook={nb}
             data={data}
             onUpdateNotebook={updateTypedNotebook}
+            onUpdateSettings={updateSettings}
             onSelectInspector={(t) => setLayout((p) => ({...p, inspectorTarget: t}))}
             onGenerateMapFromNotebook={handleGenerateMapFromNotebook}
             onCreateConceptFromLabel={handleCreateConceptFromLabel}
