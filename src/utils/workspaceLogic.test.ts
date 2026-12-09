@@ -215,7 +215,8 @@ test('LaTeX autocomplete extracts triggers, ranks matches, inserts snippets with
 });
 
 import {isSafeMarkdownUrl, parseMarkdownWithMath} from './markdownMath';
-import {parseLatexDocument} from './latexDocumentParser';
+import {convertLatexToMarkdown, parseLatexDocument} from './latexDocumentParser';
+import {extractMarkdownTrigger, filterMarkdownSnippets} from './markdownAutocomplete';
 
 test('GFM Markdown parser supports tables with inline math, code fences, task lists, and safe URLs', () => {
   const md = [
@@ -253,7 +254,7 @@ test('GFM Markdown parser supports tables with inline math, code fences, task li
   assert.equal(isSafeMarkdownUrl('javascript:alert(1)'), false);
 });
 
-test('Local LaTeX document parser expands macros and parses sections, equations, and tabular tables', () => {
+test('LaTeX document parser and convertLatexToMarkdown expand macros and convert sections, equations, and tabular tables', () => {
   const tex = `
 % Comment ignored
 \\newcommand{\\Tr}{\\operatorname{Tr}}
@@ -282,6 +283,16 @@ We compute \\textbf{bold} and $\\Tr(\\hat{U})$:
   assert.ok(eq && eq.type === 'display-math' && eq.latex.includes('\\operatorname{Tr}'));
   const tab = doc.blocks.find((b) => b.type === 'tabular');
   assert.ok(tab && tab.type === 'tabular' && tab.rows.length === 2);
+
+  const converted = convertLatexToMarkdown(tex);
+  assert.equal(converted.title, 'Semiclassical Trace');
+  assert.equal(converted.macrosExpanded, 1);
+  assert.equal(converted.equationCount, 1);
+  assert.equal(converted.tableCount, 1);
+  assert.ok(converted.markdown.includes('# Semiclassical Trace'));
+  assert.ok(converted.markdown.includes('**bold**'));
+  assert.ok(converted.markdown.includes('$$'));
+  assert.ok(converted.markdown.includes('| Symbol | Units |'));
 });
 
 import {renderLatexToSvg} from './mathjaxRenderer';
@@ -332,4 +343,31 @@ test('TeXcellent editor utilities extract custom macros, match environments, com
   assert.ok(lineTokens.some((t) => t.type === 'math' && t.text === '$'));
   assert.ok(lineTokens.some((t) => t.type === 'comment' && t.text === '% note'));
 });
+
+test('Markdown autocomplete detects slash commands, line prefixes, and Concept WikiLinks cleanly', () => {
+  // Slash command trigger
+  const slashTrig = extractMarkdownTrigger('Summary:\n/tab', 13);
+  assert.deepEqual(slashTrig, {mode: 'slash', query: '/tab', startIndex: 9});
+  const slashMatches = filterMarkdownSnippets(slashTrig!, 5);
+  assert.equal(slashMatches[0].command, '/table');
+
+  // Avoid false slash triggers inside URLs
+  assert.equal(extractMarkdownTrigger('https://arxiv.org/abs', 21), null);
+
+  // Line-start prefix trigger for task checklist
+  const taskTrig = extractMarkdownTrigger('- [', 3);
+  assert.deepEqual(taskTrig, {mode: 'line-prefix', query: '- [', startIndex: 0});
+  const taskMatches = filterMarkdownSnippets(taskTrig!, 5);
+  assert.ok(taskMatches.some((m) => m.insert.includes('- [ ]')));
+
+  // WikiLink concept autocomplete
+  const wikiTrig = extractMarkdownTrigger('See [[Gutz', 10);
+  assert.deepEqual(wikiTrig, {mode: 'wikilink', query: 'Gutz', startIndex: 4});
+  const wikiMatches = filterMarkdownSnippets(wikiTrig!, 5, [
+    'Quantum Chaos',
+    'Gutzwiller Trace Formula',
+  ]);
+  assert.equal(wikiMatches[0].command, '[[Gutzwiller Trace Formula]]');
+});
+
 

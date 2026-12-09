@@ -852,7 +852,18 @@ export function computeTexDocumentStats(source: string): TexDocumentStats {
 }
 
 export interface LatexHighlightToken {
-  type: 'plain' | 'command' | 'comment' | 'math' | 'brace' | 'heading' | 'env';
+  type:
+    | 'plain'
+    | 'command'
+    | 'comment'
+    | 'math'
+    | 'brace'
+    | 'heading'
+    | 'env'
+    | 'md-bold'
+    | 'md-code'
+    | 'md-link'
+    | 'md-syntax';
   text: string;
 }
 
@@ -865,9 +876,12 @@ export function tokenizeLatexLine(line: string): LatexHighlightToken[] {
   if (/^#{1,6}\s/.test(trimmedStart)) {
     return [{type: 'heading', text: line}];
   }
+  if (/^```/.test(trimmedStart)) {
+    return [{type: 'md-code', text: line}];
+  }
 
   const regex =
-    /(%.*$|\\(?:begin|end)\{[a-zA-Z*]+\}|\\[a-zA-Z@]+|\\[\\$%&#_{}]|\$\$?|[{}[\]])/g;
+    /(%.*$|\\(?:begin|end)\{[a-zA-Z*]+\}|\\[a-zA-Z@]+|\\[\\$%&#_{}]|\$\$?|\*\*[^*]+\*\*|`[^`]+`|\[\[[^\]]+\]\]|\[[^\]]+\]\([^)]+\)|^>\s?|^-\s\[[xX ]\]\s?|\||[{}[\]])/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
   while ((match = regex.exec(line)) !== null) {
@@ -883,6 +897,14 @@ export function tokenizeLatexLine(line: string): LatexHighlightToken[] {
       tokens.push({type: 'command', text: val});
     } else if (val === '$' || val === '$$') {
       tokens.push({type: 'math', text: val});
+    } else if (val.startsWith('**')) {
+      tokens.push({type: 'md-bold', text: val});
+    } else if (val.startsWith('`')) {
+      tokens.push({type: 'md-code', text: val});
+    } else if (val.startsWith('[[' ) || (val.startsWith('[') && val.includes(']('))) {
+      tokens.push({type: 'md-link', text: val});
+    } else if (val === '|' || val.startsWith('>') || val.startsWith('- [')) {
+      tokens.push({type: 'md-syntax', text: val});
     } else {
       tokens.push({type: 'brace', text: val});
     }

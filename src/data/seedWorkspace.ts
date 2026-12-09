@@ -863,9 +863,6 @@ $$t_E \\approx \\frac{1}{\\lambda_{\\max}} \\ln\\left(\\frac{S_0}{\\hbar}\\right
     defaultPaperSize: 'a4-portrait',
     autoSaveEnabled: true,
     katexStrictMode: false,
-    latexEngine: 'markdown-mathjax',
-    localLatexCompiler: 'auto',
-    localLatexPreamble: '\\usepackage{amsmath,amssymb,amsfonts,physics}',
   },
 };
 

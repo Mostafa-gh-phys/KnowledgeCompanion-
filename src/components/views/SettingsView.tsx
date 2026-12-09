@@ -3,7 +3,6 @@ import {
   Check,
   CloudDownload,
   CloudUpload,
-  Cpu,
   FolderOpen,
   Github,
   HardDrive,
@@ -19,8 +18,6 @@ import {
   THEME_OPTIONS,
   type AppFontId,
   type GitHubSyncConfig,
-  type LatexEngineMode,
-  type LocalLatexCompiler,
   type PaperPattern,
   type PaperSizeId,
   type RootWorkspaceStore,
@@ -31,7 +28,6 @@ import {
 } from '../../types/workspace';
 import {PAPER_SIZES} from '../../utils/importParsers';
 import {
-  detectLocalLatexSupport,
   isElectronApp,
   pullWorkspaceFromGitHub,
   pushWorkspaceToGitHub,
@@ -63,7 +59,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [driveStatus, setDriveStatus] = useState('');
   const [githubStatus, setGithubStatus] = useState('');
   const [githubBusy, setGithubBusy] = useState(false);
-  const [latexDetectStatus, setLatexDetectStatus] = useState('');
 
   const dayThemes = THEME_OPTIONS.filter((t) => t.category === 'Day');
   const nightThemes = THEME_OPTIONS.filter((t) => t.category === 'Night');
@@ -321,148 +316,40 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </section>
 
-        {/* 1b. LaTeX & Markdown Rendering Engine */}
-        <section className="space-y-4 rounded-lg border border-slate-200 p-4 dark:border-slate-800">
+        {/* 1b. Markdown & MathJax 3 Typesetting */}
+        <section className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-800">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Sigma className="h-4 w-4 text-blue-600 dark:text-blue-400" />
               <h3 className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                LaTeX & Markdown Rendering Engine
+                Markdown &amp; MathJax 3 Rendering
               </h3>
             </div>
             <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
-              {settings.latexEngine === 'local-latex' ? 'Local LaTeX Engine' : 'Markdown + MathJax 3'}
+              Markdown + MathJax 3
             </span>
           </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {(
-              [
-                {
-                  id: 'markdown-mathjax' as LatexEngineMode,
-                  title: 'Markdown + MathJax 3 Renderer',
-                  desc: 'Full GFM Markdown (tables, code blocks, task lists, quotes) with MathJax 3 SVG typesetting (AMS, physics, braket, cancel).',
-                },
-                {
-                  id: 'local-latex' as LatexEngineMode,
-                  title: 'Local LaTeX Engine',
-                  desc: 'Compiles LaTeX documents, macros, tabular tables, and equations using local OS TeX (AppImage) or the built-in LaTeX compiler.',
-                },
-              ] as const
-            ).map((opt) => {
-              const active =
-                opt.id === 'local-latex'
-                  ? settings.latexEngine === 'local-latex'
-                  : settings.latexEngine !== 'local-latex';
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => onUpdateSettings({latexEngine: opt.id})}
-                  className={`flex flex-col justify-between rounded-md border p-3 text-left transition-colors ${
-                    active
-                      ? 'border-blue-600 bg-blue-50/60 dark:border-blue-500 dark:bg-blue-950/35'
-                      : 'border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800/50'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                      {opt.title}
-                    </span>
-                    {active && <Check className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />}
-                  </div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-                    {opt.desc}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
+          <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+            Notebooks, derivations, and equations render with GitHub-Flavored Markdown (tables, fenced code blocks, task lists, blockquotes) and MathJax 3 SVG typesetting (AMS, physics, braket, cancel). Use <strong>Import .tex</strong> inside any Typed Notebook to convert LaTeX documents into Markdown + MathJax 3.
+          </p>
 
-          <div className="grid grid-cols-1 gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2 dark:border-slate-800/80">
-            <div className="flex items-center justify-between gap-3">
-              <label
-                htmlFor="settings-latex-compiler"
-                className="text-xs font-medium text-slate-900 dark:text-slate-100"
-              >
-                OS TeX Binary (Desktop AppImage)
-              </label>
-              <select
-                id="settings-latex-compiler"
-                value={settings.localLatexCompiler}
-                onChange={(e) =>
-                  onUpdateSettings({localLatexCompiler: e.target.value as LocalLatexCompiler})
-                }
-                className="rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              >
-                <option value="auto">Auto-detect</option>
-                <option value="xelatex">xelatex</option>
-                <option value="pdflatex">pdflatex</option>
-                <option value="lualatex">lualatex</option>
-                <option value="tectonic">tectonic</option>
-              </select>
-            </div>
-
-            <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3 dark:border-slate-800/80">
+            <div>
               <span className="text-xs font-medium text-slate-900 dark:text-slate-100">
                 MathJax 3 Strict Undefined-Macro Mode
               </span>
-              <input
-                type="checkbox"
-                aria-label="Enable MathJax 3 strict mode"
-                checked={settings.katexStrictMode}
-                onChange={(e) => onUpdateSettings({katexStrictMode: e.target.checked})}
-                className="h-4 w-4 accent-blue-600"
-              />
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Highlight undefined TeX control sequences instead of rendering them as text
+              </p>
             </div>
-
-            <div className="sm:col-span-2">
-              <label
-                htmlFor="settings-latex-preamble"
-                className="block text-[11px] font-medium text-slate-500 dark:text-slate-400"
-              >
-                Local LaTeX Preamble Packages
-              </label>
-              <input
-                id="settings-latex-preamble"
-                type="text"
-                value={settings.localLatexPreamble}
-                onChange={(e) => onUpdateSettings({localLatexPreamble: e.target.value})}
-                className="mt-1 w-full rounded border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={async () => {
-                if (!isElectronApp()) {
-                  setLatexDetectStatus(
-                    'Running in browser mode: Built-in LaTeX Compiler active. Run the Linux AppImage to invoke OS pdflatex/xelatex/tectonic binaries.'
-                  );
-                  return;
-                }
-                const info = await detectLocalLatexSupport();
-                setLatexDetectStatus(
-                  info.available
-                    ? `Detected local TeX engines: ${info.engines.join(', ')}${
-                        info.converters.length ? ` (converters: ${info.converters.join(', ')})` : ''
-                      }`
-                    : 'No OS TeX binary (pdflatex, xelatex, lualatex, tectonic) found on PATH; built-in LaTeX compiler remains active.'
-                );
-              }}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
-              <Cpu className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-              <span>Detect Local TeX Engine</span>
-            </button>
-            {latexDetectStatus && (
-              <span className="text-[11px] text-slate-600 dark:text-slate-300">
-                {latexDetectStatus}
-              </span>
-            )}
+            <input
+              type="checkbox"
+              aria-label="Enable MathJax 3 strict mode"
+              checked={settings.katexStrictMode}
+              onChange={(e) => onUpdateSettings({katexStrictMode: e.target.checked})}
+              className="h-4 w-4 accent-blue-600"
+            />
           </div>
         </section>
 

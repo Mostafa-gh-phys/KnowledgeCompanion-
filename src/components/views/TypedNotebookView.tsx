@@ -1,27 +1,28 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   Check,
   Columns2,
   Edit3,
   Eye,
+  FileUp,
   Folder,
   Network,
   Plus,
   Sigma,
   Sparkles,
   Tag,
+  Upload,
   X,
 } from 'lucide-react';
 import type {
   InspectorTarget,
   TypedNotebook,
   WorkspaceData,
-  WorkspaceSettings,
   WorkspaceTabKind,
 } from '../../types/workspace';
 import {MarkdownMathView} from '../MathRenderer';
-import {LocalLatexView} from '../LocalLatexView';
 import {extractConceptMentions} from '../../utils/importParsers';
+import {convertLatexToMarkdown} from '../../utils/latexDocumentParser';
 import {EntitySwitcher} from '../EntitySwitcher';
 import {LabelChipsEditor} from '../LabelChipsEditor';
 import {TexcellentEditor} from '../TexcellentEditor';
@@ -30,33 +31,44 @@ interface TypedNotebookViewProps {
   notebook: TypedNotebook;
   data: WorkspaceData;
   onUpdateNotebook: (id: string, patch: Partial<TypedNotebook>) => void;
-  onUpdateSettings: (patch: Partial<WorkspaceSettings>) => void;
   onSelectInspector: (target: InspectorTarget) => void;
   onGenerateMapFromNotebook: (notebook: TypedNotebook) => void;
   onCreateConceptFromLabel: (label: string, notebookId: string) => void;
   onRenameConcept: (conceptId: string, newTitle: string) => void;
   onOpenTab: (kind: WorkspaceTabKind, entityId: string, title: string) => void;
   onCreateNotebook?: () => void;
+  onImportLatexNotebook?: (title: string, markdown: string) => void;
 }
 
 export const TypedNotebookView: React.FC<TypedNotebookViewProps> = ({
   notebook,
   data,
   onUpdateNotebook,
-  onUpdateSettings,
   onSelectInspector,
   onGenerateMapFromNotebook,
   onCreateConceptFromLabel,
   onRenameConcept,
   onOpenTab,
   onCreateNotebook,
+  onImportLatexNotebook,
 }) => {
   const [viewMode, setViewMode] = useState<'split' | 'edit' | 'preview'>('split');
   const [labelEditorOpen, setLabelEditorOpen] = useState(false);
   const [customLabel, setCustomLabel] = useState('');
   const [editingConceptId, setEditingConceptId] = useState<string | null>(null);
   const [editingConceptTitle, setEditingConceptTitle] = useState('');
+  const [showLineNumbers, setShowLineNumbers] = useState(data.settings.showLineNumbers);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [texDraft, setTexDraft] = useState('');
+  const [texFileTitle, setTexFileTitle] = useState('');
+  const [importMode, setImportMode] = useState<'new' | 'append' | 'replace'>('new');
   const popoverRef = useRef<HTMLDivElement>(null);
+  const texFileInputRef = useRef<HTMLInputElement>(null);
+
+  const convertedPreview = useMemo(() => {
+    if (!texDraft.trim()) return null;
+    return convertLatexToMarkdown(texDraft, texFileTitle || undefined);
+  }, [texDraft, texFileTitle]);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -149,45 +161,28 @@ export const TypedNotebookView: React.FC<TypedNotebookViewProps> = ({
 
             <button
               type="button"
+              onClick={() => {
+                setTexDraft('');
+                setTexFileTitle('');
+                setImportModalOpen(true);
+              }}
+              title="Import a .tex LaTeX document and convert it to Markdown + MathJax 3"
+              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              <FileUp className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+              <span>Import .tex</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() =>
                 insertEquationSnippet('\\int d^f q\\, G^+(\\mathbf{q}, \\mathbf{q}; E)')
               }
               className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
             >
               <Sigma className="h-3.5 w-3.5" />
-              <span>Insert LaTeX</span>
+              <span>Insert Math</span>
             </button>
-
-            <div
-              role="group"
-              aria-label="Rendering engine"
-              className="flex items-center rounded-md border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-900"
-            >
-              <button
-                type="button"
-                onClick={() => onUpdateSettings({latexEngine: 'markdown-mathjax'})}
-                title="Use built-in GFM Markdown + MathJax 3 renderer"
-                className={`rounded px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${
-                  data.settings.latexEngine !== 'local-latex'
-                    ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
-                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400'
-                }`}
-              >
-                MD + MathJax 3
-              </button>
-              <button
-                type="button"
-                onClick={() => onUpdateSettings({latexEngine: 'local-latex'})}
-                title="Use Local LaTeX Engine for LaTeX documents & formulas"
-                className={`rounded px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${
-                  data.settings.latexEngine === 'local-latex'
-                    ? 'bg-white text-blue-600 shadow-xs dark:bg-slate-800 dark:text-blue-400'
-                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400'
-                }`}
-              >
-                Local LaTeX
-              </button>
-            </div>
 
             <div className="flex items-center rounded-md bg-slate-100 p-0.5 dark:bg-slate-900">
               <button
@@ -445,16 +440,14 @@ export const TypedNotebookView: React.FC<TypedNotebookViewProps> = ({
             }`}
           >
             <TexcellentEditor
-              ariaLabel="Typed notebook Markdown and LaTeX source"
+              ariaLabel="Typed notebook Markdown and MathJax source"
               value={notebook.content}
               onChange={(nextContent) => onUpdateNotebook(notebook.id, {content: nextContent})}
               fontSize={data.settings.editorFontSize}
-              showLineNumbers={data.settings.showLineNumbers}
-              onToggleLineNumbers={() =>
-                onUpdateSettings({showLineNumbers: !data.settings.showLineNumbers})
-              }
+              showLineNumbers={showLineNumbers}
+              onToggleLineNumbers={() => setShowLineNumbers((v) => !v)}
               strictMode={data.settings.katexStrictMode}
-              isLatexMode={data.settings.latexEngine === 'local-latex'}
+              conceptTitles={data.concepts.map((c) => c.title)}
             />
           </div>
         )}
@@ -465,24 +458,174 @@ export const TypedNotebookView: React.FC<TypedNotebookViewProps> = ({
               viewMode === 'split' ? 'w-1/2' : 'mx-auto w-full max-w-3xl'
             }`}
           >
-            {data.settings.latexEngine === 'local-latex' ? (
-              <LocalLatexView
-                source={notebook.content}
-                fontSize={data.settings.editorFontSize + 1}
-                strictMode={data.settings.katexStrictMode}
-                compiler={data.settings.localLatexCompiler}
-                preamble={data.settings.localLatexPreamble}
-              />
-            ) : (
-              <MarkdownMathView
-                content={notebook.content}
-                fontSize={data.settings.editorFontSize + 1}
-                strictMode={data.settings.katexStrictMode}
-              />
-            )}
+            <MarkdownMathView
+              content={notebook.content}
+              fontSize={data.settings.editorFontSize + 1}
+              strictMode={data.settings.katexStrictMode}
+            />
           </div>
         )}
       </div>
+
+      {/* Import LaTeX (.tex) Document Modal */}
+      {importModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Import LaTeX document"
+            className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
+              <div>
+                <h3 className="font-display text-sm font-bold text-slate-900 dark:text-slate-50">
+                  Import LaTeX Document (.tex) to Typed Notebook
+                </h3>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Expands <code className="font-mono">\newcommand</code> macros and converts sections, equations, lists, and tabulars into Markdown + MathJax 3.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close import modal"
+                onClick={() => setImportModalOpen(false)}
+                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-3 overflow-y-auto p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={texFileInputRef}
+                    type="file"
+                    accept=".tex,.latex,.ltx,text/x-tex,text/plain"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setTexFileTitle(file.name.replace(/\.(tex|latex|ltx)$/i, ''));
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        setTexDraft(String(reader.result ?? ''));
+                      };
+                      reader.readAsText(file);
+                      e.target.value = '';
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => texFileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  >
+                    <Upload className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                    <span>Choose .tex File</span>
+                  </button>
+                  {texFileTitle && (
+                    <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                      {texFileTitle}.tex
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 p-0.5 text-[11px] dark:border-slate-700 dark:bg-slate-800">
+                  {(
+                    [
+                      {id: 'new', label: 'New Notebook'},
+                      {id: 'append', label: 'Append Here'},
+                      {id: 'replace', label: 'Replace Here'},
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setImportMode(opt.id)}
+                      className={`rounded px-2 py-1 font-medium transition-colors ${
+                        importMode === opt.id
+                          ? 'bg-white text-blue-700 shadow-xs dark:bg-slate-900 dark:text-blue-300'
+                          : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="tex-import-textarea"
+                  className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300"
+                >
+                  Paste or inspect LaTeX source
+                </label>
+                <textarea
+                  id="tex-import-textarea"
+                  aria-label="LaTeX document source to import"
+                  rows={10}
+                  value={texDraft}
+                  onChange={(e) => setTexDraft(e.target.value)}
+                  placeholder="\\documentclass{article}\n\\title{My Research Note}\n\\begin{document}\n\\maketitle\n\\section{Overview}\n...\n\\end{document}"
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50/70 p-3 font-mono text-xs leading-relaxed text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+              </div>
+
+              {convertedPreview && (
+                <div className="rounded-md border border-blue-200/80 bg-blue-50/50 px-3 py-2 text-xs text-slate-700 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-slate-200">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium">
+                      Ready: {convertedPreview.title || 'Imported LaTeX Note'}
+                    </span>
+                    <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                      {convertedPreview.equationCount} eqs · {convertedPreview.tableCount} tables ·{' '}
+                      {convertedPreview.macrosExpanded} macros expanded
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-3 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setImportModalOpen(false)}
+                className="rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!convertedPreview}
+                onClick={() => {
+                  if (!convertedPreview) return;
+                  if (importMode === 'new' && onImportLatexNotebook) {
+                    onImportLatexNotebook(
+                      convertedPreview.title || `Imported Note ${data.typedNotebooks.length + 1}`,
+                      convertedPreview.markdown
+                    );
+                  } else if (importMode === 'append') {
+                    const nextContent = notebook.content.trim()
+                      ? `${notebook.content.trim()}\n\n${convertedPreview.markdown}`
+                      : convertedPreview.markdown;
+                    onUpdateNotebook(notebook.id, {content: nextContent});
+                  } else {
+                    onUpdateNotebook(notebook.id, {
+                      title: convertedPreview.title || notebook.title,
+                      content: convertedPreview.markdown,
+                    });
+                  }
+                  setImportModalOpen(false);
+                }}
+                className="rounded-md bg-blue-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-40"
+              >
+                Convert &amp; Import
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

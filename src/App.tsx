@@ -34,7 +34,7 @@ import {
   undoHistory,
   type HistoryStack,
 } from './utils/workspaceLogic';
-import {generateConceptMapFromNotebook} from './utils/importParsers';
+import {extractConceptMentions, generateConceptMapFromNotebook} from './utils/importParsers';
 import {saveJsonToLocalDrive} from './utils/remoteSync';
 import {TopToolbar, type NewItemKind} from './components/TopToolbar';
 import {LeftSidebar} from './components/LeftSidebar';
@@ -843,6 +843,28 @@ export default function App() {
     }
   };
 
+  const handleImportLatexNotebook = (title: string, markdown: string) => {
+    const ts = Date.now();
+    const {matchedConceptIds} = extractConceptMentions(markdown, data.concepts);
+    const created: TypedNotebook = {
+      id: `nb-${ts}`,
+      title: title.trim() || `Imported Note ${data.typedNotebooks.length + 1}`,
+      folder: activeProject.domain,
+      tags: ['latex-import'],
+      content: markdown,
+      linkedConceptIds: matchedConceptIds,
+      linkedEquationIds: [],
+      autoDetectConcepts: true,
+      updatedAt: new Date().toISOString(),
+    };
+    updateActiveProjectData((prev) => ({
+      ...prev,
+      typedNotebooks: [created, ...prev.typedNotebooks],
+    }));
+    openEntityTab('typed-notebook', created.id, created.title);
+    setLayout((prev) => ({...prev, activeNav: 'typed-notebooks'}));
+  };
+
   const handleGenerateMapFromNotebook = (notebook: TypedNotebook) => {
     const generated = generateConceptMapFromNotebook(notebook, data.concepts, data.equations);
     updateActiveProjectData((prev) => ({
@@ -1083,7 +1105,6 @@ export default function App() {
             equation={eq}
             data={data}
             onUpdateEquation={updateEquation}
-            onUpdateSettings={updateSettings}
             onSelectInspector={(t) => setLayout((p) => ({...p, inspectorTarget: t}))}
             onOpenInspector={() => setInspectorOpen(true)}
             onOpenTab={openEntityTab}
@@ -1098,13 +1119,13 @@ export default function App() {
             notebook={nb}
             data={data}
             onUpdateNotebook={updateTypedNotebook}
-            onUpdateSettings={updateSettings}
             onSelectInspector={(t) => setLayout((p) => ({...p, inspectorTarget: t}))}
             onGenerateMapFromNotebook={handleGenerateMapFromNotebook}
             onCreateConceptFromLabel={handleCreateConceptFromLabel}
             onRenameConcept={(conceptId, newTitle) => updateConcept(conceptId, {title: newTitle})}
             onOpenTab={openEntityTab}
             onCreateNotebook={() => handleCreateItem('typed-notebook')}
+            onImportLatexNotebook={handleImportLatexNotebook}
           />
         ) : null;
       }

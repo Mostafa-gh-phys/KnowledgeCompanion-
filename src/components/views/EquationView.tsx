@@ -4,11 +4,9 @@ import type {
   Equation,
   InspectorTarget,
   WorkspaceData,
-  WorkspaceSettings,
   WorkspaceTabKind,
 } from '../../types/workspace';
 import {MathJaxMath} from '../MathRenderer';
-import {LocalLatexView} from '../LocalLatexView';
 import {EntitySwitcher} from '../EntitySwitcher';
 import {LatexAutocompleteField} from '../LatexAutocompleteField';
 
@@ -16,7 +14,6 @@ interface EquationViewProps {
   equation: Equation;
   data: WorkspaceData;
   onUpdateEquation: (id: string, patch: Partial<Equation>) => void;
-  onUpdateSettings: (patch: Partial<WorkspaceSettings>) => void;
   onSelectInspector: (target: InspectorTarget) => void;
   onOpenInspector?: () => void;
   onOpenTab: (kind: WorkspaceTabKind, entityId: string, title: string) => void;
@@ -27,7 +24,6 @@ export const EquationView: React.FC<EquationViewProps> = ({
   equation,
   data,
   onUpdateEquation,
-  onUpdateSettings,
   onSelectInspector,
   onOpenInspector,
   onOpenTab,
@@ -93,51 +89,16 @@ export const EquationView: React.FC<EquationViewProps> = ({
             <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
               Rendered Equation Preview
             </span>
-            <div
-              role="group"
-              aria-label="Equation rendering engine"
-              className="flex items-center rounded-md border border-slate-200 bg-white p-0.5 dark:border-slate-700 dark:bg-slate-900"
-            >
-              <button
-                type="button"
-                onClick={() => onUpdateSettings({latexEngine: 'markdown-mathjax'})}
-                className={`rounded px-2 py-0.5 text-[11px] font-medium ${
-                  data.settings.latexEngine !== 'local-latex'
-                    ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400'
-                }`}
-              >
-                MD + MathJax 3
-              </button>
-              <button
-                type="button"
-                onClick={() => onUpdateSettings({latexEngine: 'local-latex'})}
-                className={`rounded px-2 py-0.5 text-[11px] font-medium ${
-                  data.settings.latexEngine === 'local-latex'
-                    ? 'bg-blue-600 text-white'
-                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400'
-                }`}
-              >
-                Local LaTeX
-              </button>
-            </div>
+            <span className="rounded border border-slate-200 bg-white px-2 py-0.5 font-mono text-[10px] text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+              MathJax 3
+            </span>
           </div>
 
-          {data.settings.latexEngine === 'local-latex' ? (
-            <LocalLatexView
-              source={equation.latex}
-              strictMode={data.settings.katexStrictMode}
-              compiler={data.settings.localLatexCompiler}
-              preamble={data.settings.localLatexPreamble}
-              isMathOnly
-            />
-          ) : (
-            <MathJaxMath
-              latex={equation.latex}
-              displayMode
-              strictMode={data.settings.katexStrictMode}
-            />
-          )}
+          <MathJaxMath
+            latex={equation.latex}
+            displayMode
+            strictMode={data.settings.katexStrictMode}
+          />
         </section>
 
         {/* LaTeX Editor with Auto-Completion */}

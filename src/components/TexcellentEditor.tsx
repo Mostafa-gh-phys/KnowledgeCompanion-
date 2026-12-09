@@ -1,12 +1,15 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   Bold,
-  Braces,
+  CheckSquare,
   ChevronDown,
-  FileCode2,
+  Code2,
   Hash,
+  HelpCircle,
   Italic,
+  Link2,
   ListTree,
+  Quote,
   Replace,
   Search,
   Sigma,
@@ -25,6 +28,13 @@ import {
   type LatexSnippet,
   type LatexSnippetCategory,
 } from '../utils/latexAutocomplete';
+import {
+  MARKDOWN_HELP_GROUPS,
+  MARKDOWN_SNIPPETS,
+  extractMarkdownTrigger,
+  filterMarkdownSnippets,
+  type MarkdownSuggestionItem,
+} from '../utils/markdownAutocomplete';
 import {MathJaxMath} from './MathRenderer';
 
 interface TexcellentEditorProps {
@@ -34,19 +44,25 @@ interface TexcellentEditorProps {
   showLineNumbers?: boolean;
   onToggleLineNumbers?: () => void;
   strictMode?: boolean;
-  isLatexMode?: boolean;
+  conceptTitles?: string[];
   ariaLabel?: string;
 }
 
-const PALETTE_TABS: LatexSnippetCategory[] = [
+type PaletteTab = LatexSnippetCategory | 'Markdown';
+
+const PALETTE_TABS: PaletteTab[] = [
+  'Markdown',
   'Greek',
   'Calculus',
   'Quantum',
   'Operators',
   'Structure',
   'Environments',
-  'Document',
 ];
+
+type UnifiedSuggestion =
+  | {kind: 'latex'; key: string; snippet: LatexSnippet}
+  | {kind: 'markdown'; key: string; item: MarkdownSuggestionItem};
 
 export const TexcellentEditor: React.FC<TexcellentEditorProps> = ({
   value,
@@ -55,8 +71,8 @@ export const TexcellentEditor: React.FC<TexcellentEditorProps> = ({
   showLineNumbers = true,
   onToggleLineNumbers,
   strictMode = false,
-  isLatexMode = false,
-  ariaLabel = 'TeXcellent LaTeX and Markdown source editor',
+  conceptTitles = [],
+  ariaLabel = 'Markdown and MathJax source editor',
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const preRef = useRef<HTMLPreElement>(null);
@@ -67,9 +83,10 @@ export const TexcellentEditor: React.FC<TexcellentEditorProps> = ({
   const [dismissedAtTrigger, setDismissedAtTrigger] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState<number>(0);
 
-  // TeXcellent IDE toggles
+  // Editor panels & toggles
   const [paletteOpen, setPaletteOpen] = useState<boolean>(false);
-  const [paletteTab, setPaletteTab] = useState<LatexSnippetCategory>('Greek');
+  const [paletteTab, setPaletteTab] = useState<PaletteTab>('Markdown');
+  const [helpOpen, setHelpOpen] = useState<boolean>(false);
   const [autoPairEnabled, setAutoPairEnabled] = useState<boolean>(true);
   const [syntaxHighlight, setSyntaxHighlight] = useState<boolean>(true);
   const [outlineOpen, setOutlineOpen] = useState<boolean>(false);
@@ -84,12 +101,39 @@ export const TexcellentEditor: React.FC<TexcellentEditorProps> = ({
 
   const docStats = useMemo(() => computeTexDocumentStats(value), [value]);
 
-  const trigger = isFocused ? extractLatexTrigger(value, cursorPos) : null;
-  const triggerKey = trigger ? `${trigger.startIndex}:${trigger.query}` : null;
-  const suggestions =
-    trigger && triggerKey !== dismissedAtTrigger
-      ? filterLatexSnippets(trigger.query, 9, customMacroSnippets)
-      : [];
+  const latexTrigger = isFocused ? extractLatexTrigger(value, cursorPos) : null;
+  const markdownTrigger =
+    isFocused && !latexTrigger ? extractMarkdownTrigger(value, cursorPos) : null;
+
+  const triggerKey = latexTrigger
+    ? `tex:${latexTrigger.startIndex}:${latexTrigger.query}`
+    : markdownTrigger
+      ? `md:${markdownTrigger.mode}:${markdownTrigger.startIndex}:${markdownTrigger.query}`
+      : null;
+
+  const suggestions: UnifiedSuggestion[] = useMemo(() => {
+    if (!triggerKey || triggerKey === dismissedAtTrigger) return [];
+    if (latexTrigger) {
+      return filterLatexSnippets(latexTrigger.query, 9, customMacroSnippets).map(
+        (snippet) => ({
+          kind: 'latex',
+          key: `tex-${snippet.category}-${snippet.command}`,
+          snippet,
+        })
+      );
+    }
+    if (markdownTrigger) {
+      return filterMarkdownSnippets(markdownTrigger, 9, conceptTitles).map(
+        (item, idx) => ({
+          kind: 'markdown',
+          key: `md-${item.category}-${item.command}-${idx}`,
+          item,
+        })
+      );
+    }
+    return [];
+  }, [triggerKey, dismissedAtTrigger, latexTrigger, markdownTrigger, customMacroSnippets, conceptTitles]);
+
   const isAutocompleteOpen = suggestions.length > 0;
 
   useEffect(() => {
@@ -149,37 +193,54 @@ export const TexcellentEditor: React.FC<TexcellentEditorProps> = ({
     const selected = value.slice(start, end);
     const marker = '|$0|';
     const markerIdx = snippetTemplate.indexOf(marker);
-    let clean = markerIdx >= 0 ? snippetTemplate.replace(marker, selected) : snippetTemplate;
-    let nextPos =
+    const clean = markerIdx >= 0 ? snippetTemplate.replace(marker, selected) : snippetTemplate;
+    const nextPos =
       markerIdx >= 0 ? start + markerIdx + selected.length : start + clean.length;
-
-    if (selected && markerIdx >= 0) {
-      // Keep selection wrapped cleanly inside marker slot
-      clean = snippetTemplate.replace(marker, selected);
-    }
 
     const nextValue = value.slice(0, start) + clean + value.slice(end);
     onChange(nextValue);
     setCursorAfterRender(nextPos);
   };
 
-  const acceptSuggestion = (snippet: LatexSnippet) => {
-    if (!trigger) return;
-    const {nextValue, nextCursorPos} = applyLatexSnippet(
-      value,
-      trigger.startIndex,
-      cursorPos,
-      snippet
-    );
-    setDismissedAtTrigger(null);
-    onChange(nextValue);
-    setCursorAfterRender(nextCursorPos);
+  const acceptSuggestion = (choice: UnifiedSuggestion) => {
+    if (choice.kind === 'latex' && latexTrigger) {
+      const {nextValue, nextCursorPos} = applyLatexSnippet(
+        value,
+        latexTrigger.startIndex,
+        cursorPos,
+        choice.snippet
+      );
+      setDismissedAtTrigger(null);
+      onChange(nextValue);
+      setCursorAfterRender(nextCursorPos);
+      return;
+    }
+
+    if (choice.kind === 'markdown' && markdownTrigger) {
+      const marker = '|$0|';
+      const markerIdx = choice.item.insert.indexOf(marker);
+      const cleanInsert =
+        markerIdx >= 0
+          ? choice.item.insert.replace(marker, '')
+          : choice.item.insert;
+      const nextValue =
+        value.slice(0, markdownTrigger.startIndex) +
+        cleanInsert +
+        value.slice(cursorPos);
+      const nextCursorPos =
+        markerIdx >= 0
+          ? markdownTrigger.startIndex + markerIdx
+          : markdownTrigger.startIndex + cleanInsert.length;
+      setDismissedAtTrigger(null);
+      onChange(nextValue);
+      setCursorAfterRender(nextCursorPos);
+    }
   };
 
   const handleFindNext = () => {
     if (!findQuery) return;
     const el = textareaRef.current;
-    const from = (el?.selectionEnd ?? 0);
+    const from = el?.selectionEnd ?? 0;
     let idx = value.indexOf(findQuery, from);
     if (idx === -1) idx = value.indexOf(findQuery, 0);
     if (idx !== -1 && el) {
@@ -204,12 +265,17 @@ export const TexcellentEditor: React.FC<TexcellentEditorProps> = ({
     }
     if (mod && e.key.toLowerCase() === 'b') {
       e.preventDefault();
-      insertTextAtCursor(isLatexMode ? '\\textbf{|$0|}' : '**|$0|**');
+      insertTextAtCursor('**|$0|**');
       return;
     }
     if (mod && e.key.toLowerCase() === 'i') {
       e.preventDefault();
-      insertTextAtCursor(isLatexMode ? '\\textit{|$0|}' : '*|$0|*');
+      insertTextAtCursor('*|$0|*');
+      return;
+    }
+    if (mod && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      insertTextAtCursor('[|$0|](https://)');
       return;
     }
     if (mod && e.key.toLowerCase() === 'm') {
@@ -242,7 +308,6 @@ export const TexcellentEditor: React.FC<TexcellentEditorProps> = ({
       }
     }
 
-    // Tab indentation
     if (e.key === 'Tab' && !e.shiftKey) {
       e.preventDefault();
       const el = textareaRef.current;
@@ -271,8 +336,11 @@ export const TexcellentEditor: React.FC<TexcellentEditorProps> = ({
     }
   };
 
-  const paletteSnippets = useMemo(
-    () => LATEX_SNIPPETS.filter((s) => s.category === paletteTab),
+  const latexPaletteSnippets = useMemo(
+    () =>
+      paletteTab === 'Markdown'
+        ? []
+        : LATEX_SNIPPETS.filter((s) => s.category === paletteTab),
     [paletteTab]
   );
 
@@ -287,55 +355,47 @@ export const TexcellentEditor: React.FC<TexcellentEditorProps> = ({
       data-testid="texcellent-editor"
       className="flex h-full min-h-0 flex-col bg-theme-canvas"
     >
-      {/* TeXcellent Formatting & Structure Ribbon */}
+      {/* Formatting, Markdown & MathJax Ribbon */}
       <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-200 bg-theme-surface px-3 py-1.5 dark:border-slate-800">
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex flex-wrap items-center gap-0.5">
           <button
             type="button"
-            onClick={() => insertTextAtCursor(isLatexMode ? '\\textbf{|$0|}' : '**|$0|**')}
-            title="Bold (Ctrl+B)"
+            onClick={() => insertTextAtCursor('**|$0|**')}
+            title="Bold **text** (Ctrl+B)"
             aria-label="Insert bold formatting"
-            className="inline-flex h-7 items-center gap-1 rounded px-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex h-7 items-center rounded px-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <Bold className="h-3.5 w-3.5" />
           </button>
 
           <button
             type="button"
-            onClick={() => insertTextAtCursor(isLatexMode ? '\\textit{|$0|}' : '*|$0|*')}
-            title="Italic (Ctrl+I)"
+            onClick={() => insertTextAtCursor('*|$0|*')}
+            title="Italic *text* (Ctrl+I)"
             aria-label="Insert italic formatting"
-            className="inline-flex h-7 items-center gap-1 rounded px-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex h-7 items-center rounded px-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <Italic className="h-3.5 w-3.5" />
           </button>
 
           <button
             type="button"
-            onClick={() =>
-              insertTextAtCursor(isLatexMode ? '\\section{|$0|}' : '\n## |$0|\n')
-            }
-            title="Insert Section"
+            onClick={() => insertTextAtCursor('\n## |$0|\n')}
+            title="Insert Markdown Heading"
             className="inline-flex h-7 items-center gap-1 rounded px-2 text-xs font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <Hash className="h-3.5 w-3.5 text-slate-500" />
-            <span>Section</span>
+            <span>Heading</span>
           </button>
 
           <button
             type="button"
-            onClick={() =>
-              insertTextAtCursor(
-                isLatexMode
-                  ? '\n\\begin{equation}\n  |$0|\n\\end{equation}\n'
-                  : '\n$$\n|$0|\n$$\n'
-              )
-            }
-            title="Insert Display Equation"
+            onClick={() => insertTextAtCursor('\n$$\n|$0|\n$$\n')}
+            title="Insert Display MathJax Block"
             className="inline-flex h-7 items-center gap-1 rounded px-2 text-xs font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <Sigma className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-            <span>Equation</span>
+            <span>Math</span>
           </button>
 
           <button
@@ -351,12 +411,10 @@ export const TexcellentEditor: React.FC<TexcellentEditorProps> = ({
             type="button"
             onClick={() =>
               insertTextAtCursor(
-                isLatexMode
-                  ? '\n\\begin{tabular}{lcc}\n\\hline\nColumn 1 & Column 2 & Column 3 \\\\\n\\hline\n|$0| & & \\\\\n\\hline\n\\end{tabular}\n'
-                  : '\n| Column 1 | Column 2 | Column 3 |\n| :--- | :---: | ---: |\n| |$0| | $x$ | 0 |\n'
+                '\n| Quantity | Expression | Units |\n| :--- | :---: | ---: |\n| |$0| | $x$ | dimensionless |\n'
               )
             }
-            title="Insert Table"
+            title="Insert GFM Table"
             className="inline-flex h-7 items-center gap-1 rounded px-2 text-xs font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <Table2 className="h-3.5 w-3.5 text-slate-500" />
@@ -365,26 +423,42 @@ export const TexcellentEditor: React.FC<TexcellentEditorProps> = ({
 
           <button
             type="button"
-            onClick={() => insertTextAtCursor('\\newcommand{\\|$0|}{}')}
-            title="Define Custom Macro"
-            className="inline-flex h-7 items-center gap-1 rounded px-2 text-xs font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap dark:text-slate-200 dark:hover:bg-slate-800"
+            onClick={() => insertTextAtCursor('\n- [ ] |$0|\n- [ ] ')}
+            title="Insert Task Checklist"
+            aria-label="Insert checklist"
+            className="inline-flex h-7 items-center rounded px-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
           >
-            <Braces className="h-3.5 w-3.5 text-slate-500" />
-            <span>Macro</span>
+            <CheckSquare className="h-3.5 w-3.5 text-slate-500" />
           </button>
 
           <button
             type="button"
-            onClick={() =>
-              insertTextAtCursor(
-                '\\documentclass{article}\n\\title{|$0|}\n\\author{Researcher}\n\\begin{document}\n\\maketitle\n\n\\section{Overview}\n\n\\end{document}'
-              )
-            }
-            title="Insert LaTeX Article Template"
-            className="inline-flex h-7 items-center gap-1 rounded px-2 text-xs font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap dark:text-slate-200 dark:hover:bg-slate-800"
+            onClick={() => insertTextAtCursor('\n> **Note:** |$0|\n')}
+            title="Insert Blockquote / Note"
+            aria-label="Insert blockquote"
+            className="inline-flex h-7 items-center rounded px-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
           >
-            <FileCode2 className="h-3.5 w-3.5 text-slate-500" />
-            <span>Article</span>
+            <Quote className="h-3.5 w-3.5 text-slate-500" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => insertTextAtCursor('\n```python\n|$0|\n```\n')}
+            title="Insert Fenced Code Block"
+            aria-label="Insert code block"
+            className="inline-flex h-7 items-center rounded px-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <Code2 className="h-3.5 w-3.5 text-slate-500" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => insertTextAtCursor('[|$0|](https://)')}
+            title="Insert Link (Ctrl+K)"
+            aria-label="Insert hyperlink"
+            className="inline-flex h-7 items-center rounded px-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <Link2 className="h-3.5 w-3.5 text-slate-500" />
           </button>
         </div>
 
@@ -392,7 +466,10 @@ export const TexcellentEditor: React.FC<TexcellentEditorProps> = ({
           <button
             type="button"
             aria-expanded={paletteOpen}
-            onClick={() => setPaletteOpen((o) => !o)}
+            onClick={() => {
+              setPaletteOpen((o) => !o);
+              setHelpOpen(false);
+            }}
             className={`inline-flex h-7 items-center gap-1 rounded px-2 text-[11px] font-medium whitespace-nowrap transition-colors ${
               paletteOpen
                 ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300'
@@ -401,6 +478,24 @@ export const TexcellentEditor: React.FC<TexcellentEditorProps> = ({
           >
             <span>Symbols</span>
             <ChevronDown className={`h-3 w-3 transition-transform ${paletteOpen ? 'rotate-180' : ''}`} />
+          </button>
+
+          <button
+            type="button"
+            aria-expanded={helpOpen}
+            onClick={() => {
+              setHelpOpen((o) => !o);
+              setPaletteOpen(false);
+            }}
+            title="Complete Markdown, GFM & MathJax 3 reference"
+            className={`inline-flex h-7 items-center gap-1 rounded px-2 text-[11px] font-medium whitespace-nowrap transition-colors ${
+              helpOpen
+                ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300'
+                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+            }`}
+          >
+            <HelpCircle className="h-3.5 w-3.5" />
+            <span>MD Help</span>
           </button>
 
           <div className="relative">
@@ -426,7 +521,7 @@ export const TexcellentEditor: React.FC<TexcellentEditorProps> = ({
                 </div>
                 {docStats.headings.length === 0 ? (
                   <div className="px-2 py-2 text-xs text-slate-400">
-                    No \section or Markdown headings yet.
+                    No Markdown headings yet.
                   </div>
                 ) : (
                   <div className="max-h-52 overflow-y-auto space-y-0.5">
@@ -502,7 +597,7 @@ export const TexcellentEditor: React.FC<TexcellentEditorProps> = ({
             type="button"
             aria-pressed={syntaxHighlight}
             onClick={() => setSyntaxHighlight((v) => !v)}
-            title="Toggle LaTeX syntax highlighting"
+            title="Toggle Markdown & LaTeX syntax highlighting"
             className={`inline-flex h-7 items-center rounded px-2 text-[11px] font-medium ${
               syntaxHighlight
                 ? 'bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-white'
@@ -514,7 +609,7 @@ export const TexcellentEditor: React.FC<TexcellentEditorProps> = ({
         </div>
       </div>
 
-      {/* Collapsible Symbol & Snippet Palette */}
+      {/* Collapsible Markdown + MathJax Symbol Palette */}
       {paletteOpen && (
         <div className="border-b border-slate-200 bg-theme-sidebar px-3 py-2 dark:border-slate-800 space-y-2">
           <div className="flex flex-wrap items-center gap-1">
@@ -533,22 +628,113 @@ export const TexcellentEditor: React.FC<TexcellentEditorProps> = ({
               </button>
             ))}
           </div>
-          <div className="flex max-h-28 flex-wrap gap-1 overflow-y-auto">
-            {paletteSnippets.map((item) => (
-              <button
-                key={item.command}
-                type="button"
-                title={`${item.command} — ${item.description}`}
-                onClick={() => insertTextAtCursor(item.insert)}
-                className="inline-flex items-center gap-1.5 rounded border border-slate-200 bg-theme-surface px-2 py-1 text-xs text-slate-800 hover:border-blue-400 hover:text-blue-700 dark:border-slate-700 dark:text-slate-200 dark:hover:border-blue-500"
+
+          {paletteTab === 'Markdown' ? (
+            <div className="flex max-h-32 flex-wrap gap-1 overflow-y-auto">
+              {MARKDOWN_SNIPPETS.map((item) => (
+                <button
+                  key={item.command}
+                  type="button"
+                  title={`${item.label} (${item.command}) — ${item.description}`}
+                  onClick={() => insertTextAtCursor(item.insert)}
+                  className="inline-flex items-center gap-1.5 rounded border border-slate-200 bg-theme-surface px-2 py-1 text-xs text-slate-800 hover:border-blue-400 hover:text-blue-700 dark:border-slate-700 dark:text-slate-200 dark:hover:border-blue-500"
+                >
+                  <span className="font-mono text-[11px] font-semibold text-blue-700 dark:text-blue-300">
+                    {item.syntaxBadge}
+                  </span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {item.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="flex max-h-28 flex-wrap gap-1 overflow-y-auto">
+              {latexPaletteSnippets.map((item) => (
+                <button
+                  key={item.command}
+                  type="button"
+                  title={`${item.command} — ${item.description}`}
+                  onClick={() => insertTextAtCursor(item.insert)}
+                  className="inline-flex items-center gap-1.5 rounded border border-slate-200 bg-theme-surface px-2 py-1 text-xs text-slate-800 hover:border-blue-400 hover:text-blue-700 dark:border-slate-700 dark:text-slate-200 dark:hover:border-blue-500"
+                >
+                  <span className="inline-flex min-w-[18px] justify-center text-[11px]">
+                    <MathJaxMath latex={item.previewLatex} strictMode={strictMode} />
+                  </span>
+                  <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                    {item.command}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Interactive Markdown & MathJax Help Reference Panel */}
+      {helpOpen && (
+        <div
+          data-testid="markdown-help-panel"
+          className="max-h-72 overflow-y-auto border-b border-slate-200 bg-theme-sidebar px-3 py-2.5 dark:border-slate-800 space-y-2.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h4 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                Markdown, GFM &amp; MathJax 3 Reference
+              </h4>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Type <code className="font-mono">/</code> for Markdown commands,{' '}
+                <code className="font-mono">\</code> for LaTeX math, or{' '}
+                <code className="font-mono">[[</code> for project concepts. Click any row to insert.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setHelpOpen(false)}
+              aria-label="Close Markdown help"
+              className="rounded p-1 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+            {MARKDOWN_HELP_GROUPS.map((grp) => (
+              <div
+                key={grp.group}
+                className="rounded-md border border-slate-200/90 bg-theme-surface p-2 dark:border-slate-800 space-y-1.5"
               >
-                <span className="inline-flex min-w-[18px] justify-center text-[11px]">
-                  <MathJaxMath latex={item.previewLatex} strictMode={strictMode} />
-                </span>
-                <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                  {item.command}
-                </span>
-              </button>
+                <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                  {grp.group}
+                </div>
+                <div className="space-y-1">
+                  {grp.entries.map((entry) => (
+                    <button
+                      key={entry.title}
+                      type="button"
+                      onClick={() => insertTextAtCursor(entry.insert)}
+                      className="flex w-full items-start justify-between gap-2 rounded px-1.5 py-1 text-left transition-colors hover:bg-blue-50/70 dark:hover:bg-blue-950/30"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-medium text-slate-800 dark:text-slate-100">
+                            {entry.title}
+                          </span>
+                          <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[10px] text-blue-700 dark:bg-slate-800 dark:text-blue-300">
+                            {entry.syntax}
+                          </code>
+                        </div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                          {entry.note}
+                        </div>
+                      </div>
+                      <span className="shrink-0 text-[10px] font-medium text-blue-600 dark:text-blue-400">
+                        Insert
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         </div>
@@ -707,6 +893,46 @@ export const TexcellentEditor: React.FC<TexcellentEditorProps> = ({
                         </span>
                       );
                     }
+                    if (tok.type === 'md-bold') {
+                      return (
+                        <span
+                          key={tIdx}
+                          className="font-semibold text-slate-950 dark:text-white"
+                        >
+                          {tok.text}
+                        </span>
+                      );
+                    }
+                    if (tok.type === 'md-code') {
+                      return (
+                        <span
+                          key={tIdx}
+                          className="text-violet-700 dark:text-violet-300"
+                        >
+                          {tok.text}
+                        </span>
+                      );
+                    }
+                    if (tok.type === 'md-link') {
+                      return (
+                        <span
+                          key={tIdx}
+                          className="text-sky-700 dark:text-sky-300"
+                        >
+                          {tok.text}
+                        </span>
+                      );
+                    }
+                    if (tok.type === 'md-syntax') {
+                      return (
+                        <span
+                          key={tIdx}
+                          className="font-semibold text-amber-700 dark:text-amber-300"
+                        >
+                          {tok.text}
+                        </span>
+                      );
+                    }
                     return (
                       <span
                         key={tIdx}
@@ -761,28 +987,34 @@ export const TexcellentEditor: React.FC<TexcellentEditorProps> = ({
             }`}
           />
 
-          {/* LaTeX Autocomplete Popover */}
+          {/* Unified LaTeX & Markdown Autocomplete Popover */}
           {isAutocompleteOpen && (
             <div
               role="listbox"
-              aria-label="TeXcellent LaTeX autocomplete suggestions"
+              aria-label="Markdown and LaTeX autocomplete suggestions"
               className="absolute bottom-3 left-4 z-50 max-h-64 w-full max-w-md overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-900"
             >
               <div className="flex items-center justify-between border-b border-slate-100 px-2 py-1 text-[10px] font-medium text-slate-400 dark:border-slate-800 dark:text-slate-500">
-                <span>LaTeX Completions ({trigger?.query})</span>
+                <span>
+                  {latexTrigger
+                    ? `LaTeX Completions (${latexTrigger.query})`
+                    : markdownTrigger?.mode === 'wikilink'
+                      ? `Concept WikiLinks (${markdownTrigger.query || 'all'})`
+                      : `Markdown Completions (${markdownTrigger?.query ?? ''})`}
+                </span>
                 <span>↑↓ · Tab/Enter · Esc</span>
               </div>
-              {suggestions.map((item, idx) => {
+              {suggestions.map((choice, idx) => {
                 const active = idx === activeIndex;
                 return (
                   <button
-                    key={`${item.category}-${item.command}`}
+                    key={choice.key}
                     type="button"
                     role="option"
                     aria-selected={active}
                     onMouseDown={(e) => {
                       e.preventDefault();
-                      acceptSuggestion(item);
+                      acceptSuggestion(choice);
                     }}
                     onMouseEnter={() => setActiveIndex(idx)}
                     className={`flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors ${
@@ -791,22 +1023,45 @@ export const TexcellentEditor: React.FC<TexcellentEditorProps> = ({
                         : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800/70'
                     }`}
                   >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="flex h-6 w-11 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-100/80 px-1 text-[11px] text-slate-900 dark:bg-slate-800 dark:text-slate-100">
-                        <MathJaxMath latex={item.previewLatex} strictMode={strictMode} />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="truncate font-mono text-[11px] font-semibold">
-                          {item.command}
+                    {choice.kind === 'latex' ? (
+                      <>
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="flex h-6 w-11 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-100/80 px-1 text-[11px] text-slate-900 dark:bg-slate-800 dark:text-slate-100">
+                            <MathJaxMath latex={choice.snippet.previewLatex} strictMode={strictMode} />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="truncate font-mono text-[11px] font-semibold">
+                              {choice.snippet.command}
+                            </div>
+                            <div className="truncate text-[10px] text-slate-500 dark:text-slate-400">
+                              {choice.snippet.description}
+                            </div>
+                          </div>
                         </div>
-                        <div className="truncate text-[10px] text-slate-500 dark:text-slate-400">
-                          {item.description}
+                        <span className="shrink-0 font-mono text-[10px] text-slate-400 dark:text-slate-500">
+                          {choice.snippet.category}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="flex h-6 min-w-[56px] max-w-[84px] shrink-0 items-center justify-center truncate rounded bg-slate-100/80 px-1.5 font-mono text-[10px] font-semibold text-blue-700 dark:bg-slate-800 dark:text-blue-300">
+                            {choice.item.syntaxBadge}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="truncate font-mono text-[11px] font-semibold">
+                              {choice.item.command}
+                            </div>
+                            <div className="truncate text-[10px] text-slate-500 dark:text-slate-400">
+                              {choice.item.description}
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </div>
-                    <span className="shrink-0 font-mono text-[10px] text-slate-400 dark:text-slate-500">
-                      {item.category}
-                    </span>
+                        <span className="shrink-0 font-mono text-[10px] text-slate-400 dark:text-slate-500">
+                          {choice.item.category}
+                        </span>
+                      </>
+                    )}
                   </button>
                 );
               })}
@@ -825,12 +1080,6 @@ export const TexcellentEditor: React.FC<TexcellentEditorProps> = ({
           <span>{docStats.lines} lines</span>
           <span aria-hidden="true">·</span>
           <span>{docStats.words} words</span>
-          {docStats.macros > 0 && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span>{docStats.macros} macros</span>
-            </>
-          )}
           {docStats.equations > 0 && (
             <>
               <span aria-hidden="true">·</span>
@@ -839,7 +1088,7 @@ export const TexcellentEditor: React.FC<TexcellentEditorProps> = ({
           )}
         </div>
         <div className="hidden sm:flex items-center gap-2">
-          <span>Type \ or \begin{'{'} for autocomplete</span>
+          <span>Type / for Markdown · \ for LaTeX · [[ for concepts</span>
           <span aria-hidden="true">·</span>
           <span>Ctrl+F Find</span>
         </div>

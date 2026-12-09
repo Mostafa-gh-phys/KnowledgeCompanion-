@@ -771,3 +771,165 @@ export function parseLatexDocument(rawSource: string): ParsedLatexDocument {
 
   return {macrosCount, blocks};
 }
+
+function inlineNodesToMarkdown(nodes: LatexInlineNode[]): string {
+  return nodes
+    .map((node) => {
+      switch (node.type) {
+        case 'text':
+          return node.value;
+        case 'math':
+          return `$${node.latex}$`;
+        case 'bold':
+          return `**${inlineNodesToMarkdown(node.children)}**`;
+        case 'italic':
+          return `*${inlineNodesToMarkdown(node.children)}*`;
+        case 'underline':
+          return `*${inlineNodesToMarkdown(node.children)}*`;
+        case 'code':
+          return `\`${node.value}\``;
+        case 'link':
+          return `[${inlineNodesToMarkdown(node.label)}](${node.href})`;
+        case 'cite':
+          return `[${node.keys}]`;
+        case 'ref':
+          return node.label;
+        case 'linebreak':
+          return '  \n';
+      }
+    })
+    .join('');
+}
+
+function blocksToMarkdown(
+  blocks: LatexBlockNode[],
+  stats: {equations: number; tables: number}
+): string[] {
+  const out: string[] = [];
+
+  for (const block of blocks) {
+    switch (block.type) {
+      case 'titleblock': {
+        const lines: string[] = [];
+        if (block.title) lines.push(`# ${block.title}`);
+        const meta = [block.author, block.date].filter(Boolean).join(' · ');
+        if (meta) lines.push(`*${meta}*`);
+        if (lines.length > 0) out.push(lines.join('\n\n'));
+        break;
+      }
+      case 'heading': {
+        const hashes = '#'.repeat(Math.min(4, block.level));
+        const num = block.numberLabel ? `${block.numberLabel} ` : '';
+        out.push(`${hashes} ${num}${inlineNodesToMarkdown(block.children)}`);
+        break;
+      }
+      case 'paragraph': {
+        const text = inlineNodesToMarkdown(block.children).trim();
+        if (text) out.push(text);
+        break;
+      }
+      case 'display-math': {
+        stats.equations += 1;
+        out.push(`$$\n${block.latex}\n$$`);
+        break;
+      }
+      case 'list': {
+        const lines = block.items.map((item, idx) =>
+          block.ordered
+            ? `${idx + 1}. ${inlineNodesToMarkdown(item)}`
+            : `- ${inlineNodesToMarkdown(item)}`
+        );
+        if (lines.length > 0) out.push(lines.join('\n'));
+        break;
+      }
+      case 'tabular': {
+        if (block.rows.length === 0) break;
+        stats.tables += 1;
+        const colCount = Math.max(...block.rows.map((r) => r.cells.length), block.align.length, 1);
+        const padCells = (cells: LatexInlineNode[][]) => {
+          const row = cells.map((c) => inlineNodesToMarkdown(c).replace(/\|/g, '\\|').trim() || ' ');
+          while (row.length < colCount) row.push(' ');
+          return `| ${row.join(' | ')} |`;
+        };
+        const sepRow = Array.from({length: colCount}, (_, i) => {
+          const a = block.align[i];
+          if (a === 'center') return ':---:';
+          if (a === 'right') return '---:';
+          return ':---';
+        });
+        const headerLine = padCells(block.rows[0].cells);
+        const sepLine = `| ${sepRow.join(' | ')} |`;
+        const bodyLines = block.rows.slice(1).map((r) => padCells(r.cells));
+        out.push([headerLine, sepLine, ...bodyLines].join('\n'));
+        break;
+      }
+      case 'callout': {
+        const header = `> **${block.kind}${block.title ? ` (${block.title})` : ''}:**`;
+        const bodyChunks = blocksToMarkdown(block.body, stats);
+        const quotedBody = bodyChunks
+          .join('\n\n')
+          .split('\n')
+          .map((l) => (l.trim() ? `> ${l}` : '>'))
+          .join('\n');
+        out.push(quotedBody ? `${header}\n>\n${quotedBody}` : header);
+        break;
+      }
+      case 'blockquote': {
+        const bodyChunks = blocksToMarkdown(block.body, stats);
+        const quoted = bodyChunks
+          .join('\n\n')
+          .split('\n')
+          .map((l) => (l.trim() ? `> ${l}` : '>'))
+          .join('\n');
+        if (quoted) out.push(quoted);
+        break;
+      }
+      case 'code': {
+        out.push(`\`\`\`${block.language ?? ''}\n${block.code}\n\`\`\``);
+        break;
+      }
+      case 'hr': {
+        out.push('---');
+        break;
+      }
+    }
+  }
+
+  return out;
+}
+
+export interface ConvertedLatexImport {
+  title?: string;
+  markdown: string;
+  macrosExpanded: number;
+  equationCount: number;
+  tableCount: number;
+}
+
+/**
+ * Converts a full LaTeX (.tex) document or snippet into GFM Markdown + MathJax 3 syntax
+ * suitable for Typed Notebooks, expanding \newcommand macros and preserving equations & tables.
+ */
+export function convertLatexToMarkdown(
+  rawSource: string,
+  fallbackTitle?: string
+): ConvertedLatexImport {
+  const parsed = parseLatexDocument(rawSource || '');
+  const titleBlock = parsed.blocks.find((b) => b.type === 'titleblock');
+  const title =
+    (titleBlock && titleBlock.type === 'titleblock' && titleBlock.title) ||
+    fallbackTitle;
+
+  const stats = {equations: 0, tables: 0};
+  const chunks = blocksToMarkdown(parsed.blocks, stats);
+  const markdown = chunks.join('\n\n').trim() || rawSource.trim();
+
+  return {
+    title,
+    markdown,
+    macrosExpanded: parsed.macrosCount,
+    equationCount: stats.equations,
+    tableCount: stats.tables,
+  };
+}
+

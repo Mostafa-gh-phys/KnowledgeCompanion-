@@ -232,34 +232,11 @@ export async function fetchZoteroLibraryItems(
   }
 }
 
-export interface LocalLatexDetection {
-  available: boolean;
-  engines: string[];
-  converters: string[];
-}
-
-export interface LocalLatexCompileResult {
-  ok: boolean;
-  engineUsed: string | null;
-  error?: string;
-  pdfDataUrl?: string;
-  svgPages: string[];
-  pngDataUrls: string[];
-  log: string;
-}
-
 interface ElectronDiskBridge {
   isElectron?: boolean;
   getStorageInfo?: () => Promise<{userDataPath: string; workspaceFilePath: string}>;
   saveWorkspaceToDisk?: (json: string) => Promise<{ok: boolean; path?: string; error?: string}>;
   saveWorkspaceAsDialog?: (json: string) => Promise<{ok: boolean; path?: string; canceled?: boolean}>;
-  detectLocalLatex?: () => Promise<LocalLatexDetection>;
-  compileLocalLatex?: (payload: {
-    code: string;
-    compiler?: string;
-    preamble?: string;
-    isMathOnly?: boolean;
-  }) => Promise<LocalLatexCompileResult>;
 }
 
 declare global {
@@ -280,32 +257,6 @@ declare global {
 
 export function isElectronApp(): boolean {
   return Boolean(typeof window !== 'undefined' && window.axiomElectron?.isElectron);
-}
-
-export async function detectLocalLatexSupport(): Promise<LocalLatexDetection> {
-  if (typeof window !== 'undefined' && window.axiomElectron?.detectLocalLatex) {
-    return window.axiomElectron.detectLocalLatex();
-  }
-  return {available: false, engines: [], converters: []};
-}
-
-export async function compileWithLocalLatex(payload: {
-  code: string;
-  compiler?: string;
-  preamble?: string;
-  isMathOnly?: boolean;
-}): Promise<LocalLatexCompileResult> {
-  if (typeof window !== 'undefined' && window.axiomElectron?.compileLocalLatex) {
-    return window.axiomElectron.compileLocalLatex(payload);
-  }
-  return {
-    ok: false,
-    engineUsed: null,
-    error: 'Native OS TeX compiler is only available inside the desktop AppImage.',
-    svgPages: [],
-    pngDataUrls: [],
-    log: '',
-  };
 }
 
 export async function saveJsonToLocalDrive(

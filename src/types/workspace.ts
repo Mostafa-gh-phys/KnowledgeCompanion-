@@ -421,9 +421,6 @@ export interface ZoteroConfig {
   lastSyncedAt?: string;
 }
 
-export type LatexEngineMode = 'markdown-mathjax' | 'markdown-katex' | 'local-latex';
-export type LocalLatexCompiler = 'auto' | 'pdflatex' | 'xelatex' | 'lualatex' | 'tectonic';
-
 export interface WorkspaceSettings {
   theme: 'light' | 'dark';
   themeVariant: ThemeVariantId;
@@ -434,9 +431,6 @@ export interface WorkspaceSettings {
   defaultPaperSize: PaperSizeId;
   autoSaveEnabled: boolean;
   katexStrictMode: boolean;
-  latexEngine: LatexEngineMode;
-  localLatexCompiler: LocalLatexCompiler;
-  localLatexPreamble: string;
 }
 
 export interface WorkspaceData {
